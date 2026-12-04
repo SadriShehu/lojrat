@@ -1,0 +1,77 @@
+# Luajmë!
+
+Eight small games in Albanian for a child of 3 years. The games use three.js.
+
+| Game | What the child does |
+| --- | --- |
+| Ferma e kafshëve | 16 animals walk on the farm. The child finds the animal that the caption shows. The animal then leaves and a new animal arrives. |
+| Tullumbacet | Pops the balloons that have the colour in the caption. |
+| Ushqe kafshën | The animal asks for one food. The child taps only that food. The game counts from 1 to 5. |
+| Treni i formave | Taps the shape that the caption shows. From level 3, the child must also match the colour of the wagon. |
+| Shkronjat | Taps the first letter of a figure, or the letter that the caption shows. |
+| Numrat | Counts the objects and taps the number, or taps the number that the caption shows. |
+| Labirinti | Helps an animal to find its food in a maze. |
+| Pazëlli | Moves the tiles to build a picture. |
+
+## Points and levels
+
+- Each game shows the level (🏆) and the points (⭐) at the top right.
+- A correct tap gives 1 point. A wrong tap removes 1 point. The points do not go below 0.
+- The level goes up when the child has sufficient points. The level does not go down.
+- The points and the level start again each time the child opens a game.
+- The shared code is in `src/kit/progress.js`.
+
+## Sounds
+
+The animal sounds and the train sounds are real recordings from Wikimedia Commons. The files are in `public/sounds/`.
+
+Note: 6 of the 14 recordings have a CC BY or CC BY-SA licence. These licences require credit to the author. The credits are in `public/sounds/CREDITS.md`. Keep that file with the site.
+
+The other sounds (pop, chime, hop, and the goat, rabbit, mouse and chick) are made by code.
+
+## Run
+
+```sh
+npm install
+npm run dev
+```
+
+## Build
+
+```sh
+npm run build
+```
+
+The command writes a static site to `dist/`. The site uses relative paths, so it works from any folder of a bucket or a server.
+
+## Deploy
+
+A push to the `main` branch starts the workflow in `.github/workflows/deploy.yml`. The workflow builds the site and puts it on GitHub Pages.
+
+## Words
+
+All Albanian text is in `src/strings.js`.
+
+## Recorded voice
+
+The games have no spoken voice. Most browsers have no Albanian voice. To add a voice:
+
+1. Open `src/strings.js`. The function `buildVoiceLines` gives one key for each phrase, for example `animal-cow` for "Lopa! Muuu!".
+2. Record each phrase as an MP3 file.
+3. Save each file as `public/audio/<key>.mp3`, for example `public/audio/animal-cow.mp3`.
+4. Add each key to the `clips` list in `public/audio/manifest.json`.
+
+The game plays a clip only if its key is in the manifest. A phrase with no clip stays silent.
+
+Note: the clip player passed a test in desktop Chrome with a test tone. It has no test on a real phone yet.
+
+The keys are:
+
+- `animal-<id>`, `find-animal-<id>`, `feed-<id>` for `cow`, `dog`, `cat`, `sheep`, `pig`, `duck`
+- `color-<id>`, `find-color-<id>` for `red`, `blue`, `yellow`, `green`, `orange`, `pink`
+- `shape-<id>`, `find-shape-<id>` for `circle`, `square`, `triangle`, `star`, `heart`, `diamond`, `moon`
+- `find-shape-<shape id>-<colour id>` for each shape with each colour, for example `find-shape-heart-red`
+- `level-2` to `level-6`
+- `number-1` to `number-5`
+- `praise-0` to `praise-2`
+- `thanks`, `train`

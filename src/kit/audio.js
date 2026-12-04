@@ -1,0 +1,275 @@
+import { voiceLines } from '../strings.js'
+import { letterVoiceLines } from '../words/letterWords.js'
+import { countVoiceLines } from '../words/countWords.js'
+import { mazeVoiceLines } from '../words/mazeWords.js'
+import { puzzleVoiceLines } from '../words/puzzleWords.js'
+
+const allVoiceLines = {
+  ...voiceLines,
+  ...letterVoiceLines,
+  ...countVoiceLines,
+  ...mazeVoiceLines,
+  ...puzzleVoiceLines,
+}
+
+let audioContext = null
+let recordedClipKeys = new Set()
+let playingClip = null
+const decodedClips = new Map()
+const recordedSoundNames = [
+  'cow',
+  'dog',
+  'cat',
+  'sheep',
+  'pig',
+  'duck',
+  'horse',
+  'rooster',
+  'hen',
+  'elephant',
+  'bear',
+  'lion',
+  'toot',
+  'chug',
+]
+const recordedSounds = new Map()
+const RECORDED_SOUND_VOLUME = 0.8
+
+const note = { c5: 523, e5: 659, g5: 784, c6: 1047 }
+
+const soundRecipes = {
+  pop: [{ type: 'triangle', from: 720, to: 110, duration: 0.13, volume: 0.4 }],
+  boing: [{ type: 'sine', from: 230, to: 540, duration: 0.2, volume: 0.25 }],
+  nudge: [{ type: 'sine', from: 310, to: 230, duration: 0.16, volume: 0.14 }],
+  chime: [
+    { type: 'sine', from: note.c5, duration: 0.22, volume: 0.25 },
+    { type: 'sine', from: note.e5, duration: 0.22, volume: 0.25, delay: 0.1 },
+    { type: 'sine', from: note.g5, duration: 0.22, volume: 0.25, delay: 0.2 },
+    { type: 'sine', from: note.c6, duration: 0.45, volume: 0.25, delay: 0.3 },
+  ],
+  munch: [
+    { type: 'square', from: 180, to: 120, duration: 0.07, volume: 0.18, lowpass: 900 },
+    { type: 'square', from: 170, to: 110, duration: 0.07, volume: 0.18, lowpass: 900, delay: 0.13 },
+  ],
+  toot: [
+    { type: 'square', from: 440, duration: 0.3, volume: 0.16, lowpass: 1400 },
+    { type: 'square', from: 554, duration: 0.3, volume: 0.12, lowpass: 1400 },
+    { type: 'square', from: 440, duration: 0.6, volume: 0.16, lowpass: 1400, delay: 0.38 },
+    { type: 'square', from: 554, duration: 0.6, volume: 0.12, lowpass: 1400, delay: 0.38 },
+  ],
+  chug: [0, 0.22, 0.44, 0.66, 0.88].map((delay) => ({
+    type: 'sawtooth',
+    from: 90,
+    to: 60,
+    duration: 0.12,
+    volume: 0.16,
+    lowpass: 500,
+    delay,
+  })),
+  goat: [
+    {
+      type: 'sawtooth',
+      from: 520,
+      to: 460,
+      duration: 0.7,
+      volume: 0.2,
+      lowpass: 1800,
+      vibratoRate: 11,
+      vibratoDepth: 35,
+    },
+  ],
+  rabbit: [
+    { type: 'sine', from: 260, to: 520, duration: 0.14, volume: 0.22 },
+    { type: 'sine', from: 260, to: 520, duration: 0.14, volume: 0.22, delay: 0.22 },
+  ],
+  mouse: [0, 0.16, 0.32].map((delay) => ({
+    type: 'sine',
+    from: 2100,
+    to: 2600,
+    duration: 0.08,
+    volume: 0.14,
+    delay,
+  })),
+  chick: [0, 0.2, 0.4].map((delay) => ({
+    type: 'triangle',
+    from: 2400,
+    to: 3100,
+    duration: 0.09,
+    volume: 0.14,
+    delay,
+  })),
+  cow: [{ type: 'sawtooth', from: 150, to: 105, duration: 1.1, volume: 0.3, lowpass: 520 }],
+  dog: [
+    { type: 'square', from: 430, to: 240, duration: 0.14, volume: 0.22, lowpass: 1300 },
+    { type: 'square', from: 430, to: 240, duration: 0.14, volume: 0.22, lowpass: 1300, delay: 0.26 },
+  ],
+  cat: [
+    { type: 'triangle', from: 520, to: 820, duration: 0.25, volume: 0.25 },
+    { type: 'triangle', from: 820, to: 430, duration: 0.5, volume: 0.25, delay: 0.24 },
+  ],
+  sheep: [
+    {
+      type: 'sawtooth',
+      from: 420,
+      to: 370,
+      duration: 0.85,
+      volume: 0.2,
+      lowpass: 1500,
+      vibratoRate: 9,
+      vibratoDepth: 28,
+    },
+  ],
+  pig: [0, 0.2, 0.4].map((delay) => ({
+    type: 'sawtooth',
+    from: 115,
+    to: 80,
+    duration: 0.13,
+    volume: 0.28,
+    lowpass: 700,
+    delay,
+  })),
+  duck: [0, 0.22].map((delay) => ({
+    type: 'square',
+    from: 620,
+    to: 440,
+    duration: 0.13,
+    volume: 0.16,
+    lowpass: 1900,
+    delay,
+  })),
+}
+
+export function unlockAudio() {
+  const AudioContextClass = window.AudioContext ?? window.webkitAudioContext
+  if (!AudioContextClass) return
+  if (!audioContext) {
+    audioContext = new AudioContextClass()
+    recordedSoundNames.forEach(loadRecordedSound)
+  }
+  if (audioContext.state === 'suspended') audioContext.resume()
+}
+
+export async function loadRecordedClipList() {
+  try {
+    const response = await fetch('./audio/manifest.json')
+    const manifest = await response.json()
+    recordedClipKeys = new Set(manifest.clips)
+  } catch {
+    recordedClipKeys = new Set()
+  }
+}
+
+export function playSound(name) {
+  if (!audioContext) return
+  if (recordedSounds.has(name)) playRecordedSound(recordedSounds.get(name))
+  else soundRecipes[name]?.forEach(playTone)
+}
+
+async function loadRecordedSound(name) {
+  try {
+    const response = await fetch(`./sounds/${name}.mp3`)
+    recordedSounds.set(name, await audioContext.decodeAudioData(await response.arrayBuffer()))
+  } catch {
+    recordedSounds.delete(name)
+  }
+}
+
+function playRecordedSound(recording) {
+  const source = audioContext.createBufferSource()
+  const gain = audioContext.createGain()
+  source.buffer = recording
+  gain.gain.value = RECORDED_SOUND_VOLUME
+  source.connect(gain).connect(audioContext.destination)
+  source.start()
+}
+
+export function say(voiceKey) {
+  if (recordedClipKeys.has(voiceKey)) {
+    playRecordedClip(voiceKey)
+    return
+  }
+  speakWithBrowserVoice(allVoiceLines[voiceKey])
+}
+
+function playTone({
+  type,
+  from,
+  to = from,
+  duration,
+  volume,
+  delay = 0,
+  lowpass = 0,
+  vibratoRate = 0,
+  vibratoDepth = 0,
+}) {
+  const startTime = audioContext.currentTime + delay
+  const endTime = startTime + duration
+  const oscillator = audioContext.createOscillator()
+  const gain = audioContext.createGain()
+
+  oscillator.type = type
+  oscillator.frequency.setValueAtTime(from, startTime)
+  oscillator.frequency.exponentialRampToValueAtTime(to, endTime)
+
+  gain.gain.setValueAtTime(0.0001, startTime)
+  gain.gain.exponentialRampToValueAtTime(volume, startTime + Math.min(0.03, duration / 4))
+  gain.gain.exponentialRampToValueAtTime(0.0001, endTime)
+
+  if (vibratoRate > 0) {
+    const vibrato = audioContext.createOscillator()
+    const vibratoGain = audioContext.createGain()
+    vibrato.frequency.value = vibratoRate
+    vibratoGain.gain.value = vibratoDepth
+    vibrato.connect(vibratoGain).connect(oscillator.frequency)
+    vibrato.start(startTime)
+    vibrato.stop(endTime + 0.05)
+  }
+
+  let output = oscillator
+  if (lowpass > 0) {
+    const filter = audioContext.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.frequency.value = lowpass
+    output = oscillator.connect(filter)
+  }
+  output.connect(gain).connect(audioContext.destination)
+
+  oscillator.start(startTime)
+  oscillator.stop(endTime + 0.05)
+}
+
+async function playRecordedClip(voiceKey) {
+  if (!audioContext) return
+  if (!decodedClips.has(voiceKey)) decodedClips.set(voiceKey, loadClip(voiceKey))
+  const clip = await decodedClips.get(voiceKey)
+  playingClip?.stop()
+  playingClip = audioContext.createBufferSource()
+  playingClip.buffer = clip
+  playingClip.connect(audioContext.destination)
+  playingClip.start()
+}
+
+async function loadClip(voiceKey) {
+  const response = await fetch(`./audio/${voiceKey}.mp3`)
+  return audioContext.decodeAudioData(await response.arrayBuffer())
+}
+
+export function stopSpeech() {
+  playingClip?.stop()
+  playingClip = null
+  window.speechSynthesis?.cancel()
+}
+
+function speakWithBrowserVoice(text) {
+  if (!('speechSynthesis' in window)) return
+  const albanianVoice = window.speechSynthesis
+    .getVoices()
+    .find((voice) => voice.lang.toLowerCase().startsWith('sq'))
+  if (!albanianVoice) return
+  const utterance = new SpeechSynthesisUtterance(text)
+  utterance.voice = albanianVoice
+  utterance.lang = albanianVoice.lang
+  utterance.rate = 0.85
+  window.speechSynthesis.cancel()
+  window.speechSynthesis.speak(utterance)
+}
