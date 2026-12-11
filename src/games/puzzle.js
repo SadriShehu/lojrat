@@ -1,9 +1,11 @@
 import * as THREE from 'three'
-import { animalIds, loadAnimalPicture } from '../kit/animals.js'
+import { animalIds, animalPictureAddress } from '../kit/animals.js'
 import { playSound, say } from '../kit/audio.js'
 import { showCaption } from '../kit/caption.js'
 import { easeInQuad, easeOutCubic, hop, scaleTo, wobble } from '../kit/motions.js'
+import { objectIds, objectPictureAddress } from '../kit/objects.js'
 import { part, box, pickRandom, shuffled } from '../kit/parts.js'
+import { loadPicture } from '../kit/pictures.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
 import { paintSky } from '../kit/scenery.js'
 import { burstStars } from '../kit/stars.js'
@@ -17,7 +19,7 @@ const TILE_BODY_SIZE = 0.98
 const TILE_FACE_SIZE = 0.93
 const TILE_DEPTH = 0.1
 const EMOJI_FILL = 0.92
-const ANIMAL_FILL = 0.86
+const PICTURE_FILL = 0.86
 const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif'
 const DOT_COLORS = ['#ffffff', '#ff8fc7', '#7fe0ff', '#ffd93b', '#9be28a', '#ffb066']
 const DOTS_PER_TILE = 2
@@ -303,7 +305,7 @@ export function startPuzzle(stage) {
     playSound('chime')
     if (figure.sound) playSound(figure.sound)
     say(`puzzle-${figure.id}`)
-    showCaption({ icon: figure.emoji, text: figureCaption(figure) })
+    showCaption({ icon: figure.emoji, picture: figurePictureAddress(figure) ?? '', text: figureCaption(figure) })
     await glide(board, finishedRound.stageCenter, { scale: 1, duration: 0.35 })
     burstStars(stage, board.position.clone().setZ(1), 20)
     await hop(stage, board, { height: 0.45, duration: 0.5 })
@@ -455,15 +457,22 @@ function drawPicture(figure, columns, rows) {
   paintDots(context, columns, rows)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
-  if (!animalIds.includes(figure.id)) {
+  const pictureAddress = figurePictureAddress(figure)
+  if (!pictureAddress) {
     paintEmoji(context, canvas, figure.emoji)
     return texture
   }
-  loadAnimalPicture(figure.id).then((image) => {
-    paintAnimal(context, canvas, image)
+  loadPicture(pictureAddress).then((image) => {
+    paintFigure(context, canvas, image)
     texture.needsUpdate = true
   })
   return texture
+}
+
+function figurePictureAddress(figure) {
+  if (animalIds.includes(figure.id)) return animalPictureAddress(figure.id)
+  if (objectIds.includes(figure.id)) return objectPictureAddress(figure.id)
+  return null
 }
 
 function paintBackdrop(context, canvas, backgroundColor) {
@@ -498,9 +507,9 @@ function paintDots(context, columns, rows) {
   context.globalAlpha = 1
 }
 
-function paintAnimal(context, canvas, image) {
+function paintFigure(context, canvas, image) {
   const widthShare = image.naturalWidth / image.naturalHeight
-  const height = Math.min(canvas.height, canvas.width / widthShare) * ANIMAL_FILL
+  const height = Math.min(canvas.height, canvas.width / widthShare) * PICTURE_FILL
   const width = height * widthShare
   context.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height)
 }

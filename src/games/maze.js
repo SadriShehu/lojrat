@@ -1,13 +1,14 @@
 import * as THREE from 'three'
-import { animalIds, buildAnimal } from '../kit/animals.js'
+import { animalIds, animalPictureAddress, buildAnimal } from '../kit/animals.js'
 import { playSound, say } from '../kit/audio.js'
 import { showCaption } from '../kit/caption.js'
 import { hop, scaleTo, easeInQuad } from '../kit/motions.js'
-import { part, sphere, cone, cylinder, box, pickRandom, pickRandomExcept, shuffled } from '../kit/parts.js'
+import { buildObject, objectPictureAddress } from '../kit/objects.js'
+import { part, sphere, box, pickRandom, pickRandomExcept, shuffled } from '../kit/parts.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
 import { buildGround, paintSky } from '../kit/scenery.js'
 import { burstStars } from '../kit/stars.js'
-import { animalWords, praiseWords } from '../strings.js'
+import { praiseWords } from '../strings.js'
 import {
   leadText,
   leadVoiceKey,
@@ -27,7 +28,7 @@ const WALL_HEIGHT = 0.5
 const WALL_THICKNESS = 0.26
 const HEDGE_HEIGHT = 0.7
 const ANIMAL_HEIGHT = 1.3
-const FOOD_SCALE = 1.2
+const FOOD_SPAN = 1.2
 const ARROW_HIT_RADIUS = 1
 const ARROW_HEIGHT = 0.25
 const STEP_SECONDS = 0.26
@@ -56,17 +57,6 @@ const levels = [
   { longSide: 6, shortSide: 5, fewestChoices: 3, mostChoices: 5, longestDeadEnd: 4 },
 ]
 
-const foodBuilders = {
-  carrot: buildCarrot,
-  cheese: buildCheese,
-  bone: buildBone,
-  fish: buildFish,
-  grass: buildGrass,
-  apple: buildApple,
-  bread: buildBread,
-  honey: buildHoney,
-}
-
 export function startMaze(stage) {
   const progress = createProgress({ highestLevel: HIGHEST_LEVEL, pointsPerLevel: POINTS_PER_LEVEL })
   const playablePairs = mazePairs.filter(({ animalId }) => animalIds.includes(animalId))
@@ -89,7 +79,6 @@ export function startMaze(stage) {
     const pulse = 1 + Math.sin(elapsedSeconds * 6) * 0.1
     arrows.forEach((arrow) => arrow.scale.setScalar(pulse))
     if (!food) return
-    food.rotation.y = elapsedSeconds * 1.2
     food.position.y = FLOOR_THICKNESS + 0.12 + Math.sin(elapsedSeconds * 3) * 0.08
   }
 
@@ -133,7 +122,7 @@ export function startMaze(stage) {
   }
 
   function showTask() {
-    showCaption({ icon: pair.foodEmoji, text: leadText(pair) })
+    showCaption({ picture: objectPictureAddress(pair.foodId), text: leadText(pair) })
   }
 
   function buildMazeScene() {
@@ -146,8 +135,7 @@ export function startMaze(stage) {
     animal = buildWalker(pair.animalId)
     animal.position.copy(cellPosition(maze.start))
     animal.rotation.y = headingBetween(cellPosition(maze.start), cellPosition(maze.links[maze.start][0]))
-    food = foodBuilders[pair.foodId]()
-    food.scale.setScalar(FOOD_SCALE)
+    food = buildObject(pair.foodId, { span: FOOD_SPAN })
     food.position.copy(cellPosition(maze.goal))
     mazeScene.add(animal, food)
     stage.root.add(mazeScene)
@@ -278,7 +266,7 @@ export function startMaze(stage) {
     playSound(pair.animalId)
     burstStars(stage, starsPosition)
     progress.reward()
-    showCaption({ icon: animalWords[pair.animalId].emoji, text: praiseWords[praiseIndex] })
+    showCaption({ picture: animalPictureAddress(pair.animalId), text: praiseWords[praiseIndex] })
     say(`praise-${praiseIndex}`)
     hop(stage, animal, { height: 0.7, duration: 0.6 })
     await stage.wait(1.8)
@@ -469,96 +457,4 @@ function buildArrow() {
   const arrow = new THREE.Group()
   arrow.add(glow, new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: ARROW_COLOR })))
   return arrow
-}
-
-function buildCarrot() {
-  const carrot = new THREE.Group()
-  carrot.add(part(cone(0.26, 0.95), '#fb8c00', { position: [0, 0.48, 0], rotation: [Math.PI, 0, 0] }))
-  for (const lean of [-0.4, 0, 0.4]) {
-    carrot.add(part(cone(0.08, 0.4), '#2e7d32', { position: [lean * 0.25, 1.1, 0], rotation: [0, 0, -lean] }))
-  }
-  return carrot
-}
-
-function buildCheese() {
-  const cheese = new THREE.Group()
-  const wedge = new THREE.CylinderGeometry(0.75, 0.75, 0.5, 16, 1, false, 0, Math.PI / 2.4)
-  cheese.add(part(wedge, '#fdd835', { position: [-0.3, 0.3, -0.3] }))
-  for (const [x, z] of [
-    [0.05, 0.2],
-    [0.25, -0.05],
-    [-0.1, -0.05],
-  ]) {
-    cheese.add(part(sphere(0.09), '#f9a825', { position: [x, 0.55, z], scale: [1, 0.3, 1] }))
-  }
-  return cheese
-}
-
-function buildBone() {
-  const bone = new THREE.Group()
-  bone.add(part(cylinder(0.11, 0.8), '#ffffff', { position: [0, 0.3, 0], rotation: [0, 0, Math.PI / 2] }))
-  for (const endX of [-0.42, 0.42]) {
-    for (const knobZ of [-0.12, 0.12]) {
-      bone.add(part(sphere(0.17), '#ffffff', { position: [endX, 0.3, knobZ] }))
-    }
-  }
-  return bone
-}
-
-function buildFish() {
-  const fish = new THREE.Group()
-  fish.add(part(sphere(0.34), '#29b6f6', { position: [0, 0.4, 0], scale: [1.6, 0.9, 0.6] }))
-  fish.add(part(cone(0.3, 0.4, 4), '#0288d1', { position: [-0.68, 0.4, 0], rotation: [0, 0, -Math.PI / 2] }))
-  for (const sideZ of [-0.17, 0.17]) {
-    fish.add(part(sphere(0.06), '#1b1b1b', { position: [0.3, 0.48, sideZ] }))
-  }
-  return fish
-}
-
-function buildGrass() {
-  const grass = new THREE.Group()
-  const blades = [
-    [0, 0, 0],
-    [0.28, 0.1, 0.35],
-    [-0.28, -0.1, -0.35],
-    [0.1, 0.3, 0.2],
-    [-0.1, -0.3, -0.2],
-    [0.3, -0.25, 0.3],
-    [-0.3, 0.25, -0.3],
-  ]
-  for (const [x, z, lean] of blades) {
-    grass.add(part(cone(0.14, 0.85, 6), '#2e9e3a', { position: [x, 0.42, z], rotation: [0, 0, -lean] }))
-  }
-  return grass
-}
-
-function buildApple() {
-  const apple = new THREE.Group()
-  apple.add(part(sphere(0.42), '#e53935', { position: [0, 0.42, 0], scale: [1, 0.92, 1] }))
-  apple.add(part(cylinder(0.03, 0.22), '#6b3f1d', { position: [0, 0.88, 0] }))
-  apple.add(part(sphere(0.14), '#43a047', { position: [0.14, 0.9, 0], scale: [1, 0.35, 0.6] }))
-  return apple
-}
-
-function buildBread() {
-  const bread = new THREE.Group()
-  bread.add(
-    part(new THREE.CapsuleGeometry(0.3, 0.6, 8, 16), '#c98a45', {
-      position: [0, 0.3, 0],
-      rotation: [0, 0, Math.PI / 2],
-      scale: [1, 1, 1.15],
-    }),
-  )
-  for (const cutX of [-0.25, 0, 0.25]) {
-    bread.add(part(box(0.06, 0.05, 0.4), '#f3d19c', { position: [cutX, 0.6, 0], rotation: [0, 0.5, 0] }))
-  }
-  return bread
-}
-
-function buildHoney() {
-  const honey = new THREE.Group()
-  honey.add(part(sphere(0.45), '#ffb300', { position: [0, 0.42, 0], scale: [1, 0.9, 1] }))
-  honey.add(part(cylinder(0.3, 0.14), '#8d5a2b', { position: [0, 0.85, 0] }))
-  honey.add(part(sphere(0.3), '#ffe082', { position: [0, 0.92, 0], scale: [1, 0.25, 1] }))
-  return honey
 }

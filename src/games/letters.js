@@ -1,13 +1,13 @@
 import * as THREE from 'three'
-import { buildAnimal } from '../kit/animals.js'
+import { animalIds, animalPictureAddress, buildAnimal } from '../kit/animals.js'
 import { playSound, say } from '../kit/audio.js'
 import { showCaption } from '../kit/caption.js'
 import { hop, scaleTo, wobble, easeInQuad } from '../kit/motions.js'
+import { buildObject, objectPictureAddress } from '../kit/objects.js'
 import { grassColor } from '../kit/palette.js'
-import { part, sphere, box, cone, cylinder, pickRandom, shuffled } from '../kit/parts.js'
+import { part, box, cylinder, pickRandom, shuffled } from '../kit/parts.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
 import { buildCloud, paintSky } from '../kit/scenery.js'
-import { createShapeGeometry } from '../kit/shapes.js'
 import { burstStars } from '../kit/stars.js'
 import { buildGlyphTile } from '../kit/tiles.js'
 import {
@@ -50,7 +50,6 @@ const SAMPLE_TILE_HEIGHT = 0.95
 const BACKDROP_DEPTH = -4
 const MEADOW_HEIGHT = 200
 const MEADOW_DROP_BELOW_FIGURE = MEADOW_HEIGHT / 2 - 0.7
-const DARK = '#2b2b2b'
 
 const tileColors = ['#e53935', '#1e88e5', '#43a047', '#fb8c00', '#ec5fa4', '#8e5bd0']
 
@@ -78,17 +77,17 @@ const figureBuilders = {
   cat: () => buildAnimal('cat'),
   sheep: () => buildAnimal('sheep'),
   duck: () => buildAnimal('duck'),
-  ball: buildBall,
-  fish: buildFish,
-  star: () => buildFlatShape('star', '#fdd835'),
-  heart: () => buildFlatShape('heart', '#e53935'),
-  moon: () => buildFlatShape('moon', '#ffe45c'),
-  banana: buildBanana,
-  carrot: buildCarrot,
-  egg: buildEgg,
-  iceCream: buildIceCream,
-  clock: buildClock,
-  butterfly: buildButterfly,
+  ball: () => buildObject('ball', { height: 1.6 }),
+  fish: () => buildObject('fish', { span: 2 }),
+  star: () => buildObject('star', { span: 1.8 }),
+  heart: () => buildObject('heart', { span: 1.7 }),
+  moon: () => buildObject('moon', { span: 1.8 }),
+  banana: () => buildObject('banana', { span: 2 }),
+  carrot: () => buildObject('carrot', { height: 1.9 }),
+  egg: () => buildObject('egg', { height: 1.6 }),
+  iceCream: () => buildObject('iceCream', { height: 2 }),
+  clock: () => buildObject('clock', { height: 1.9 }),
+  butterfly: () => buildObject('butterfly', { span: 2.1 }),
 }
 
 export function startLetters(stage) {
@@ -187,7 +186,7 @@ export function startLetters(stage) {
 
     function askQuestion() {
       if (kind === FIRST_LETTER_OF_FIGURE) {
-        showCaption({ icon: figure.emoji, text: firstLetterQuestionText(figure) })
+        showCaption({ picture: figurePictureAddress(figure), text: firstLetterQuestionText(figure) })
         say(firstLetterVoiceKey(figure))
         return
       }
@@ -219,7 +218,7 @@ export function startLetters(stage) {
       tiles.forEach((tile) => stage.removeTappable(tile))
       playSound('chime')
       say(letterPraiseVoiceKey(figure))
-      showCaption({ icon: figure.emoji, text: letterPraiseText(figure) })
+      showCaption({ picture: figurePictureAddress(figure), text: letterPraiseText(figure) })
       burstStars(stage, correctTile.getWorldPosition(new THREE.Vector3()))
       hop(stage, correctTile, { height: 0.5 })
       tiles.filter((tile) => tile !== correctTile).forEach(shrinkAway)
@@ -275,6 +274,10 @@ function buildFigure(figure) {
   return figureBuilders[figure.id]()
 }
 
+function figurePictureAddress(figure) {
+  return animalIds.includes(figure.id) ? animalPictureAddress(figure.id) : objectPictureAddress(figure.id)
+}
+
 function buildSampleTile(letter) {
   const sample = new THREE.Group()
   const tile = buildGlyphTile(letter, SAMPLE_TILE_COLOR, SAMPLE_GLYPH_COLOR)
@@ -282,114 +285,4 @@ function buildSampleTile(letter) {
   tile.scale.setScalar(SAMPLE_TILE_SCALE)
   sample.add(tile)
   return sample
-}
-
-function buildFlatShape(shapeId, color) {
-  const figure = new THREE.Group()
-  figure.add(part(createShapeGeometry(shapeId, 0.35), color, { position: [0, 1, 0], scale: [1.7, 1.7, 1] }))
-  return figure
-}
-
-function buildBall() {
-  const ball = new THREE.Group()
-  const radius = 0.8
-  const patchDirections = [
-    [0, 0, 1],
-    [0.9, 0.3, 0.3],
-    [-0.9, 0.3, 0.3],
-    [0.3, 0.9, 0.3],
-    [-0.3, -0.9, 0.3],
-    [0.5, -0.5, -0.7],
-    [-0.5, 0.5, -0.7],
-    [0, 0, -1],
-  ]
-  ball.add(part(sphere(radius), '#ffffff', { position: [0, radius, 0] }))
-  for (const direction of patchDirections) {
-    const onSurface = new THREE.Vector3(...direction).normalize().multiplyScalar(radius * 0.86)
-    ball.add(part(sphere(0.27), DARK, { position: [onSurface.x, radius + onSurface.y, onSurface.z] }))
-  }
-  return ball
-}
-
-function buildFish() {
-  const fish = new THREE.Group()
-  const bodyColor = '#fb8c00'
-  const finColor = '#f4511e'
-  fish.add(part(sphere(0.7), bodyColor, { position: [0.15, 0.9, 0], scale: [1.35, 0.85, 0.5] }))
-  fish.add(part(cone(0.5, 0.7, 4), finColor, { position: [-1.0, 0.9, 0], rotation: [0, 0, -Math.PI / 2], scale: [1, 1, 0.3] }))
-  fish.add(part(cone(0.3, 0.45, 4), finColor, { position: [0.1, 1.55, 0], scale: [1, 1, 0.3] }))
-  for (const side of [-1, 1]) {
-    fish.add(part(sphere(0.12), '#ffffff', { position: [0.65, 1.05, side * 0.27] }))
-    fish.add(part(sphere(0.06), DARK, { position: [0.69, 1.05, side * 0.36] }))
-  }
-  return fish
-}
-
-function buildBanana() {
-  const banana = new THREE.Group()
-  banana.add(
-    part(new THREE.TorusGeometry(0.75, 0.2, 12, 24, Math.PI * 0.85), '#fdd835', {
-      position: [0, 1.0, 0],
-      rotation: [0, 0, Math.PI * 1.08],
-    }),
-  )
-  banana.add(part(sphere(0.12), '#6b3f1d', { position: [-0.73, 0.83, 0] }))
-  return banana
-}
-
-function buildCarrot() {
-  const carrot = new THREE.Group()
-  carrot.add(part(cone(0.4, 1.5), '#fb8c00', { position: [0, 0.75, 0], rotation: [Math.PI, 0, 0] }))
-  for (const lean of [-0.4, 0, 0.4]) {
-    carrot.add(part(cone(0.11, 0.6), '#43a047', { position: [lean * 0.4, 1.72, 0], rotation: [0, 0, -lean] }))
-  }
-  return carrot
-}
-
-function buildEgg() {
-  const egg = new THREE.Group()
-  egg.add(part(sphere(0.7), '#fff1d6', { position: [0, 0.9, 0], scale: [0.85, 1.2, 0.85] }))
-  egg.add(part(sphere(0.6), '#fff8ea', { position: [0, 0.68, 0], scale: [1.02, 0.9, 1.02] }))
-  return egg
-}
-
-function buildIceCream() {
-  const iceCream = new THREE.Group()
-  iceCream.add(part(cone(0.45, 1), '#d9a25b', { position: [0, 0.5, 0], rotation: [Math.PI, 0, 0] }))
-  iceCream.add(part(sphere(0.48), '#ec5fa4', { position: [0, 1.15, 0] }))
-  iceCream.add(part(sphere(0.36), '#fff8ea', { position: [0, 1.62, 0] }))
-  iceCream.add(part(sphere(0.1), '#e53935', { position: [0, 1.98, 0] }))
-  return iceCream
-}
-
-function buildClock() {
-  const clock = new THREE.Group()
-  const faceUp = [Math.PI / 2, 0, 0]
-  clock.add(part(cylinder(0.9, 0.3), '#e53935', { position: [0, 1, 0], rotation: faceUp }))
-  clock.add(part(cylinder(0.74, 0.34), '#ffffff', { position: [0, 1, 0], rotation: faceUp }))
-  for (let hour = 0; hour < 12; hour += 3) {
-    const angle = (hour / 12) * Math.PI * 2
-    clock.add(part(sphere(0.07), DARK, { position: [Math.sin(angle) * 0.6, 1 + Math.cos(angle) * 0.6, 0.17] }))
-  }
-  clock.add(part(box(0.09, 0.5, 0.05), DARK, { position: [0, 1.23, 0.19] }))
-  clock.add(part(box(0.38, 0.09, 0.05), DARK, { position: [0.17, 1, 0.19] }))
-  clock.add(part(sphere(0.08), DARK, { position: [0, 1, 0.2] }))
-  for (const side of [-1, 1]) {
-    clock.add(part(sphere(0.2), '#fdd835', { position: [side * 0.6, 1.85, 0] }))
-    clock.add(part(cylinder(0.07, 0.3), DARK, { position: [side * 0.5, 0.12, 0], rotation: [0, 0, side * 0.5] }))
-  }
-  return clock
-}
-
-function buildButterfly() {
-  const butterfly = new THREE.Group()
-  butterfly.add(part(new THREE.CapsuleGeometry(0.11, 0.9, 6, 12), DARK, { position: [0, 1, 0] }))
-  butterfly.add(part(sphere(0.16), DARK, { position: [0, 1.65, 0] }))
-  for (const side of [-1, 1]) {
-    butterfly.add(part(sphere(0.6), '#8e5bd0', { position: [side * 0.62, 1.3, 0], scale: [1, 0.85, 0.12] }))
-    butterfly.add(part(sphere(0.42), '#ec5fa4', { position: [side * 0.5, 0.6, 0], scale: [1, 0.9, 0.12] }))
-    butterfly.add(part(sphere(0.2), '#fdd835', { position: [side * 0.65, 1.32, 0.06], scale: [1, 1, 0.15] }))
-    butterfly.add(part(cylinder(0.025, 0.4), DARK, { position: [side * 0.12, 1.92, 0], rotation: [0, 0, -side * 0.4] }))
-  }
-  return butterfly
 }

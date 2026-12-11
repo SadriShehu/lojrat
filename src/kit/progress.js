@@ -1,5 +1,6 @@
 import { playSound, say } from './audio.js'
 import { flashPointChange, showCaption, showLevelBadge, showPoints } from './caption.js'
+import { objectPictureAddress } from './objects.js'
 import { burstStars } from './stars.js'
 import { levelWord } from '../strings.js'
 
@@ -48,7 +49,7 @@ export function createProgress({ highestLevel, pointsPerLevel }) {
 export async function announceLevel(stage, levelNumber, starsPosition) {
   playSound('chime')
   say(`level-${levelNumber}`)
-  showCaption({ icon: '🏆', text: `${levelWord} ${levelNumber}!` })
+  showCaption({ picture: objectPictureAddress('trophy'), text: `${levelWord} ${levelNumber}!` })
   burstStars(stage, starsPosition, 20)
   await stage.wait(1.8)
 }

@@ -1,9 +1,7 @@
 import * as THREE from 'three'
+import { createPictureTexture, loadPicture, pictureSizeInPixels } from './pictures.js'
 
 const PICTURE_FOLDER = './animals'
-const PICTURE_PIXELS_TALL = 512
-const PICTURE_MARGIN_PIXELS = 12
-const PICTURE_MARGIN_SHARE = PICTURE_MARGIN_PIXELS / PICTURE_PIXELS_TALL
 const FRONT_ARC = THREE.MathUtils.degToRad(35)
 const BACK_ARC = THREE.MathUtils.degToRad(35)
 const MOUTH_HEIGHT_SHARE = 0.5
@@ -30,44 +28,18 @@ const animalDesigns = {
 export const animalIds = Object.keys(animalDesigns)
 export const animalPoses = ['side', 'front', 'back']
 
-const pictures = new Map()
 const facing = new THREE.Vector3()
 
-for (const animalId of animalIds) animalPoses.forEach((pose) => pictureOf(animalId, pose))
-
-function pictureOf(animalId, pose) {
-  const name = `${animalId}-${pose}`
-  if (!pictures.has(name)) {
-    const image = new Image()
-    const loaded = new Promise((resolve) => image.addEventListener('load', () => resolve(image)))
-    image.src = `${PICTURE_FOLDER}/${name}.webp`
-    pictures.set(name, { image, loaded })
-  }
-  return pictures.get(name)
+for (const animalId of animalIds) {
+  animalPoses.forEach((pose) => loadPicture(animalPictureAddress(animalId, pose)))
 }
 
-export function loadAnimalPicture(animalId, pose = 'side') {
-  return pictureOf(animalId, pose).loaded
-}
-
-export function createAnimalTexture(animalId, pose = 'side') {
-  const { image, loaded } = pictureOf(animalId, pose)
-  const texture = new THREE.Texture(image)
-  texture.colorSpace = THREE.SRGBColorSpace
-  loaded.then(() => {
-    texture.needsUpdate = true
-  })
-  return texture
-}
-
-export function pictureWidthShare(animalId, pose = 'side') {
-  const { image } = pictureOf(animalId, pose)
-  return image.naturalHeight > 0 ? image.naturalWidth / image.naturalHeight : 1
+export function animalPictureAddress(animalId, pose = 'side') {
+  return `${PICTURE_FOLDER}/${animalId}-${pose}.webp`
 }
 
 export function buildAnimal(animalId) {
   const { height, size } = animalDesigns[animalId]
-  const pictureHeight = height / (1 - PICTURE_MARGIN_SHARE * 2)
   const animal = new THREE.Group()
   const mouth = new THREE.Object3D()
   const textures = {}
@@ -75,23 +47,26 @@ export function buildAnimal(animalId) {
   const picture = new THREE.Sprite(material)
 
   function textureOf(pose) {
-    textures[pose] ??= createAnimalTexture(animalId, pose)
+    textures[pose] ??= createPictureTexture(animalPictureAddress(animalId, pose))
     return textures[pose]
   }
 
   function showPose(pose, isMirrored) {
     const texture = textureOf(pose)
-    const width = pictureHeight * pictureWidthShare(animalId, pose)
+    const pixels = pictureSizeInPixels(animalPictureAddress(animalId, pose))
+    const unitsPerPixel = pixels ? height / pixels.contentHeight : 0
+    const width = pixels ? pixels.width * unitsPerPixel : height
+    const tall = pixels ? pixels.height * unitsPerPixel : height
     texture.repeat.x = isMirrored ? -1 : 1
     texture.offset.x = isMirrored ? 1 : 0
     material.map = texture
-    if (picture.scale.x === width) return
-    picture.scale.x = width
+    if (picture.scale.x === width && picture.scale.y === tall) return
+    picture.scale.set(width, tall, 1)
     picture.updateMatrixWorld(true)
   }
 
-  picture.scale.set(pictureHeight, pictureHeight, 1)
-  picture.position.y = pictureHeight * (0.5 - PICTURE_MARGIN_SHARE)
+  picture.scale.set(height, height, 1)
+  picture.position.y = height / 2
   picture.onBeforeRender = (renderer, scene, camera) => {
     const { pose, isMirrored } = poseSeenBy(camera, animal)
     showPose(pose, isMirrored)

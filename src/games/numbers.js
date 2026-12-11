@@ -3,10 +3,10 @@ import { buildAnimal } from '../kit/animals.js'
 import { playSound, say } from '../kit/audio.js'
 import { showCaption } from '../kit/caption.js'
 import { hop, scaleTo, wobble, easeInQuad } from '../kit/motions.js'
+import { buildObject, objectPictureAddress } from '../kit/objects.js'
 import { brightColors, grassColor } from '../kit/palette.js'
-import { part, sphere, cone, cylinder, pickRandom, pickRandomExcept, shuffled } from '../kit/parts.js'
+import { part, sphere, pickRandom, pickRandomExcept, shuffled } from '../kit/parts.js'
 import { paintSky } from '../kit/scenery.js'
-import { createShapeGeometry } from '../kit/shapes.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
 import { burstStars } from '../kit/stars.js'
 import { buildGlyphTile } from '../kit/tiles.js'
@@ -48,12 +48,12 @@ const levels = [
 const tileColors = [brightColors.red, brightColors.blue, brightColors.green, brightColors.orange, brightColors.pink]
 
 const countableBuilders = {
-  apple: buildApple,
-  balloon: buildBalloon,
-  star: buildStar,
-  ball: buildBall,
+  apple: () => buildCountable('apple'),
+  balloon: (color) => buildCountable('balloon', color),
+  star: () => buildCountable('star'),
+  ball: (color) => buildCountable('whiteBall', color),
   duck: buildDuck,
-  heart: buildHeart,
+  heart: () => buildCountable('heart'),
 }
 
 const countableIds = Object.keys(countableBuilders)
@@ -231,7 +231,7 @@ export function startNumbers(stage) {
 
   async function praise() {
     const praiseIndex = Math.floor(Math.random() * praiseWords.length)
-    showCaption({ icon: '⭐', text: praiseWords[praiseIndex] })
+    showCaption({ picture: objectPictureAddress('star'), text: praiseWords[praiseIndex] })
     say(`praise-${praiseIndex}`)
     burstStars(stage, new THREE.Vector3(0, 0, 1), 18)
     countedObjects.forEach(({ actor }) => hop(stage, actor, { height: HOP_HEIGHT }))
@@ -277,35 +277,8 @@ function fitIntoUnitCell(model) {
   return actor
 }
 
-function buildApple() {
-  const apple = new THREE.Group()
-  apple.add(part(sphere(0.42), '#e53935', { position: [0, 0.42, 0], scale: [1, 0.92, 1] }))
-  apple.add(part(cylinder(0.03, 0.22), '#6b3f1d', { position: [0, 0.88, 0] }))
-  apple.add(part(sphere(0.14), '#43a047', { position: [0.14, 0.9, 0], scale: [1, 0.35, 0.6] }))
-  return apple
-}
-
-function buildBalloon(color) {
-  const balloon = new THREE.Group()
-  balloon.add(part(sphere(0.42), color, { position: [0, 0.5, 0], scale: [1, 1.18, 1] }))
-  balloon.add(part(cone(0.09, 0.14), color, { position: [0, -0.04, 0] }))
-  balloon.add(part(cylinder(0.015, 0.3), '#ffffff', { position: [0, -0.25, 0] }))
-  return balloon
-}
-
-function buildStar() {
-  return part(createShapeGeometry('star'), '#fdd835')
-}
-
-function buildHeart() {
-  return part(createShapeGeometry('heart'), '#e53935')
-}
-
-function buildBall(color) {
-  const ball = new THREE.Group()
-  ball.add(part(sphere(0.45), color))
-  ball.add(part(new THREE.TorusGeometry(0.44, 0.05, 10, 32), '#ffffff', { rotation: [Math.PI / 2.4, 0, 0.3] }))
-  return ball
+function buildCountable(objectId, color) {
+  return buildObject(objectId, { span: 1, anchor: 'center', color })
 }
 
 function buildDuck() {

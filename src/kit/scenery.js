@@ -1,6 +1,7 @@
 import * as THREE from 'three'
-import { part, sphere, cylinder } from './parts.js'
+import { buildObject } from './objects.js'
 import { grassColor, skyColor } from './palette.js'
+import { part } from './parts.js'
 
 export function paintSky(stage) {
   stage.scene.background = new THREE.Color(skyColor)
@@ -12,27 +13,13 @@ export function buildGround(color = grassColor) {
 }
 
 export function buildCloud() {
-  const cloud = new THREE.Group()
-  const puffs = [
-    [0, 0, 0, 0.9],
-    [-0.9, -0.15, 0, 0.65],
-    [0.9, -0.1, 0, 0.7],
-    [0.35, 0.4, 0, 0.6],
-  ]
-  for (const [x, y, z, radius] of puffs) {
-    cloud.add(new THREE.Mesh(sphere(radius), new THREE.MeshBasicMaterial({ color: 0xffffff })).translateX(x).translateY(y).translateZ(z))
-  }
-  return cloud
+  return buildObject('cloud', { span: 3.4, anchor: 'center' })
 }
 
 export function buildTree() {
-  const tree = new THREE.Group()
-  tree.add(part(cylinder(0.3, 1.8), '#8a5a33', { position: [0, 0.9, 0] }))
-  tree.add(part(sphere(1.3), '#3f9b46', { position: [0, 2.6, 0] }))
-  tree.add(part(sphere(0.9), '#4fb257', { position: [0.7, 2.1, 0.3] }))
-  return tree
+  return buildObject('tree', { height: 4 })
 }
 
 export function buildSun() {
-  return new THREE.Mesh(sphere(1.6), new THREE.MeshBasicMaterial({ color: 0xffe45c }))
+  return buildObject('sun', { span: 3.8, anchor: 'center' })
 }

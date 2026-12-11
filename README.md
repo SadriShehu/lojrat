@@ -23,9 +23,13 @@ Nine small games in Albanian for a child of 3 years. The games use three.js.
 - In Kujtesa, a pair gives 1 point. A wrong pair does not remove a point, because the child must turn cards to learn where the animals are.
 - The shared code is in `src/kit/progress.js`.
 
-## Animal pictures
+## Pictures
 
-The animals are pictures, not three.js models. The files are in `public/animals/`. Each animal has three files:
+The animals, the food, the toys, the train, the trees, the barn, the clouds and the sun are pictures, not three.js models. The pictures always look at the camera. The gallery, the caption, the home button and the points use the same pictures.
+
+### Animals
+
+The files are in `public/animals/`. Each animal has three files:
 
 - `<animal>-side.webp` shows the animal from the side. The animal looks to the right.
 - `<animal>-front.webp` shows the animal from the front.
@@ -33,11 +37,20 @@ The animals are pictures, not three.js models. The files are in `public/animals/
 
 The game shows the picture that agrees with the direction of the animal. For an animal that goes to the left, the game turns the side picture.
 
-To change a picture or to add an animal:
+The size of each animal in the games is in `animalDesigns` in `src/kit/animals.js`.
+
+### Objects
+
+The files are in `public/objects/`, one file for each object. The list of the objects is in `src/kit/objects.js`.
+
+The pictures `balloon`, `whiteBall` and `wagon` are white. The game gives them a colour.
+
+### To change a picture or to add one
 
 - Make each file 512 pixels tall, with a transparent background.
-- Make the animal 488 pixels tall and put a clear margin of 12 pixels on all sides. The feet are then at the same height in all pictures.
-- Add a new animal to `animalDesigns` in `src/kit/animals.js`. The `height` gives the size of the animal in the games.
+- Make the figure 488 pixels tall and put a clear margin of 12 pixels on all sides. The feet are then at the same height in all pictures.
+- For a new animal, add the three files and add the animal to `animalDesigns`.
+- For a new object, add the file and add its name to `objectIds`.
 
 Note: the pictures were made with an AI image model (Nano Banana 3, through Higgsfield).
 

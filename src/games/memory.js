@@ -1,15 +1,17 @@
 import * as THREE from 'three'
-import { animalIds, createAnimalTexture, loadAnimalPicture } from '../kit/animals.js'
+import { animalIds, animalPictureAddress } from '../kit/animals.js'
 import { playSound, say } from '../kit/audio.js'
 import { showCaption } from '../kit/caption.js'
 import { hop, scaleTo, wobble, easeInQuad, easeOutCubic } from '../kit/motions.js'
+import { objectPictureAddress } from '../kit/objects.js'
 import { brightColors, grassColor } from '../kit/palette.js'
 import { part, sphere, pickRandomExcept, shuffled } from '../kit/parts.js'
+import { createPictureTexture, loadPicture } from '../kit/pictures.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
 import { paintSky } from '../kit/scenery.js'
 import { createShapeGeometry } from '../kit/shapes.js'
 import { burstStars } from '../kit/stars.js'
-import { animalWords, highestGameLevel, praiseWords } from '../strings.js'
+import { highestGameLevel, praiseWords } from '../strings.js'
 import {
   cardCaption,
   cardVoiceKey,
@@ -177,7 +179,7 @@ export function startMemory(stage) {
     const { animalId } = card.userData
     playSound('boing')
     say(cardVoiceKey(animalId))
-    showCaption({ icon: animalWords[animalId].emoji, text: cardCaption(animalId) })
+    showCaption({ picture: animalPictureAddress(animalId), text: cardCaption(animalId) })
 
     if (!firstCard) {
       firstCard = card
@@ -201,7 +203,7 @@ export function startMemory(stage) {
     playSound('chime')
     playSound(animalId)
     say(pairVoiceKey(animalId))
-    showCaption({ icon: animalWords[animalId].emoji, text: pairCaption(animalId) })
+    showCaption({ picture: animalPictureAddress(animalId), text: pairCaption(animalId) })
     pair.forEach((card) => {
       burstStars(stage, card.getWorldPosition(new THREE.Vector3()).setZ(STARS_DEPTH))
       hop(stage, card, { height: 0.25 })
@@ -221,7 +223,7 @@ export function startMemory(stage) {
 
   async function finishBoard() {
     const praiseIndex = Math.floor(Math.random() * praiseWords.length)
-    showCaption({ icon: '⭐', text: praiseWords[praiseIndex] })
+    showCaption({ picture: objectPictureAddress('star'), text: praiseWords[praiseIndex] })
     say(`praise-${praiseIndex}`)
     burstStars(stage, new THREE.Vector3(0, 0, STARS_DEPTH), 18)
     cards.forEach(({ card }) => hop(stage, card, { height: 0.25 }))
@@ -277,13 +279,14 @@ function showSide(card, faceUp) {
 }
 
 function buildPicture(animalId) {
+  const address = animalPictureAddress(animalId)
   const picture = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1),
-    new THREE.MeshBasicMaterial({ map: createAnimalTexture(animalId), transparent: true }),
+    new THREE.MeshBasicMaterial({ map: createPictureTexture(address), transparent: true }),
   )
   picture.position.z = CARD_DEPTH / 2 + 0.01
   picture.visible = false
-  loadAnimalPicture(animalId).then((image) => {
+  loadPicture(address).then((image) => {
     const widthShare = image.naturalWidth / image.naturalHeight
     const height = Math.min(PICTURE_HEIGHT, PICTURE_WIDTH / widthShare)
     picture.scale.set(height * widthShare, height, 1)

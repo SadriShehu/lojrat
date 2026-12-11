@@ -1,9 +1,10 @@
 import * as THREE from 'three'
-import { animalIds, buildAnimal } from '../kit/animals.js'
+import { animalIds, animalPictureAddress, buildAnimal } from '../kit/animals.js'
 import { playSound, say } from '../kit/audio.js'
 import { showCaption } from '../kit/caption.js'
 import { hop, wobble } from '../kit/motions.js'
-import { part, box, cone, pickRandom, pickRandomExcept } from '../kit/parts.js'
+import { buildObject } from '../kit/objects.js'
+import { pickRandom, pickRandomExcept } from '../kit/parts.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
 import { buildCloud, buildGround, buildSun, buildTree, paintSky } from '../kit/scenery.js'
 import { burstStars } from '../kit/stars.js'
@@ -21,6 +22,7 @@ const PERSONAL_SPACE = 2.1
 const LONGEST_WALK_SECONDS = 7
 const CLOUD_SPEED = 0.35
 const CLOUD_WRAP_DISTANCE = 24
+const BARN_HEIGHT = 4.6
 
 const levels = [
   { herdSize: 3, walkSpeed: 0.8 },
@@ -246,7 +248,7 @@ export function startFarm(stage) {
     const words = animalWords[walker.animalId]
     playSound(walker.animalId)
     say(`animal-${walker.animalId}`)
-    showCaption({ icon: words.emoji, text: `${words.name}! ${words.call}` })
+    showCaption({ picture: animalPictureAddress(walker.animalId), text: `${words.name}! ${words.call}` })
     await hopInPlace(walker, { height: 0.6, duration: 0.45 })
   }
 
@@ -264,7 +266,7 @@ export function startFarm(stage) {
     playSound(walker.animalId)
     say(`praise-${praiseIndex}`)
     burstStars(stage, walker.animal.position.clone().setY(1.4))
-    showCaption({ icon: animalWords[walker.animalId].emoji, text: praiseWords[praiseIndex] })
+    showCaption({ picture: animalPictureAddress(walker.animalId), text: praiseWords[praiseIndex] })
     await hopInPlace(walker, { height: 1.1, duration: 0.6 })
     await stage.wait(1)
     sendAway(walker)
@@ -292,7 +294,7 @@ export function startFarm(stage) {
   function showQuestion() {
     const words = animalWords[wantedAnimalId]
     say(`find-animal-${wantedAnimalId}`)
-    showCaption({ icon: words.emoji, text: words.question })
+    showCaption({ picture: animalPictureAddress(wantedAnimalId), text: words.question })
   }
 }
 
@@ -302,10 +304,5 @@ function placed(object, x, y, z) {
 }
 
 function buildBarn() {
-  const barn = new THREE.Group()
-  barn.add(part(box(4.4, 2.8, 3), '#d6453d', { position: [0, 1.4, 0] }))
-  barn.add(part(cone(3.6, 1.7, 4), '#7a2b25', { position: [0, 3.65, 0], rotation: [0, Math.PI / 4, 0] }))
-  barn.add(part(box(1.3, 1.8, 0.1), '#fff3d6', { position: [0, 0.9, 1.52] }))
-  barn.position.set(0, 0, -9)
-  return barn
+  return placed(buildObject('barn', { height: BARN_HEIGHT }), 0, 0, -9)
 }

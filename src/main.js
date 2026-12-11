@@ -9,7 +9,11 @@ import { startMemory } from './games/memory.js'
 import { startNumbers } from './games/numbers.js'
 import { startPuzzle } from './games/puzzle.js'
 import { startTrain } from './games/train.js'
+import { animalPictureAddress } from './kit/animals.js'
 import { loadRecordedClipList, stopSpeech, unlockAudio } from './kit/audio.js'
+import { objectPictureAddress } from './kit/objects.js'
+import { brightColors } from './kit/palette.js'
+import { loadPicture, paintTintedPicture } from './kit/pictures.js'
 import { createStage } from './kit/stage.js'
 import { galleryTitle, gameTitles } from './strings.js'
 
@@ -17,15 +21,30 @@ const MAXIMUM_PIXEL_RATIO = 2
 const LONGEST_FRAME_SECONDS = 0.1
 
 const games = [
-  { id: 'farm', picture: '🐄', cardColor: '#58b947', start: startFarm },
-  { id: 'balloons', picture: '🎈', cardColor: '#3d9be9', start: startBalloons },
-  { id: 'feed', picture: '🍎', cardColor: '#f2913d', start: startFeed },
-  { id: 'train', picture: '🚂', cardColor: '#a35fd0', start: startTrain },
+  { id: 'farm', pictures: [{ address: animalPictureAddress('cow') }], cardColor: '#58b947', start: startFarm },
+  {
+    id: 'balloons',
+    pictures: [{ address: objectPictureAddress('balloon'), color: brightColors.red }],
+    cardColor: '#3d9be9',
+    start: startBalloons,
+  },
+  { id: 'feed', pictures: [{ address: objectPictureAddress('apple') }], cardColor: '#f2913d', start: startFeed },
+  { id: 'train', pictures: [{ address: objectPictureAddress('train') }], cardColor: '#a35fd0', start: startTrain },
   { id: 'letters', pictureBlocks: ['A', 'B', 'C'], cardColor: '#e2557b', start: startLetters },
   { id: 'numbers', pictureBlocks: ['1', '2', '3'], cardColor: '#17a2a2', start: startNumbers },
-  { id: 'maze', picture: '🐭🧀', cardColor: '#8a6d3b', start: startMaze },
-  { id: 'puzzle', picture: '🧩', cardColor: '#5b6ee1', start: startPuzzle },
-  { id: 'memory', picture: '🐥🐥', cardColor: '#d9483b', start: startMemory },
+  {
+    id: 'maze',
+    pictures: [{ address: animalPictureAddress('mouse') }, { address: objectPictureAddress('cheese') }],
+    cardColor: '#8a6d3b',
+    start: startMaze,
+  },
+  { id: 'puzzle', pictures: [{ address: objectPictureAddress('puzzle') }], cardColor: '#5b6ee1', start: startPuzzle },
+  {
+    id: 'memory',
+    pictures: [{ address: animalPictureAddress('chick') }, { address: animalPictureAddress('chick') }],
+    cardColor: '#d9483b',
+    start: startMemory,
+  },
 ]
 
 const canvas = document.getElementById('stage-canvas')
@@ -36,6 +55,7 @@ const frameTimer = new THREE.Timer()
 let activeStage = null
 
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAXIMUM_PIXEL_RATIO))
+homeButton.append(buildPicture({ address: objectPictureAddress('house') }))
 buildGallery()
 loadRecordedClipList()
 
@@ -65,14 +85,26 @@ function buildGallery() {
     card.style.background = game.cardColor
     card.dataset.game = game.id
     picture.className = 'game-card-picture'
-    picture.classList.toggle('picture-pair', [...(game.picture ?? '')].length > 1)
+    picture.classList.toggle('picture-pair', (game.pictures ?? []).length > 1)
     if (game.pictureBlocks) picture.append(...game.pictureBlocks.map(buildPictureBlock))
-    else picture.textContent = game.picture
+    else picture.append(...game.pictures.map(buildPicture))
     title.textContent = gameTitles[game.id]
     card.append(picture, title)
     card.addEventListener('click', () => openGame(game))
     cards.append(card)
   }
+}
+
+function buildPicture({ address, color }) {
+  if (!color) {
+    const image = document.createElement('img')
+    image.src = address
+    image.alt = ''
+    return image
+  }
+  const canvas = document.createElement('canvas')
+  loadPicture(address).then((image) => paintTintedPicture(canvas, image, color))
+  return canvas
 }
 
 function buildPictureBlock(glyph) {

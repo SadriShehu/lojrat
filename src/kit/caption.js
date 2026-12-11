@@ -1,4 +1,7 @@
+import { objectPictureAddress } from './objects.js'
+
 const captionElement = document.getElementById('caption')
+const pictureElement = document.getElementById('caption-picture')
 const iconElement = document.getElementById('caption-icon')
 const textElement = document.getElementById('caption-text')
 const scoreboardElement = document.getElementById('scoreboard')
@@ -6,8 +9,10 @@ const levelElement = document.getElementById('level-badge')
 const pointsElement = document.getElementById('points-badge')
 const pointsChangeElement = document.getElementById('points-change')
 
-export function showCaption({ text, icon = '', iconColor = '' }) {
-  iconElement.textContent = icon
+export function showCaption({ text, icon = '', iconColor = '', picture = '' }) {
+  pictureElement.hidden = picture === ''
+  if (picture !== '') pictureElement.src = picture
+  iconElement.textContent = picture === '' ? icon : ''
   iconElement.style.color = iconColor
   textElement.textContent = text
   captionElement.hidden = false
@@ -15,12 +20,12 @@ export function showCaption({ text, icon = '', iconColor = '' }) {
 }
 
 export function showLevelBadge(levelNumber) {
-  levelElement.textContent = `🏆 ${levelNumber}`
+  showBadge(levelElement, 'trophy', levelNumber)
   scoreboardElement.hidden = false
 }
 
 export function showPoints(points) {
-  pointsElement.textContent = `⭐ ${points}`
+  showBadge(pointsElement, 'star', points)
   pointsElement.hidden = false
   scoreboardElement.hidden = false
 }
@@ -35,6 +40,13 @@ export function hideCaption() {
   captionElement.hidden = true
   scoreboardElement.hidden = true
   pointsElement.hidden = true
+}
+
+function showBadge(badgeElement, objectId, number) {
+  const picture = document.createElement('img')
+  picture.src = objectPictureAddress(objectId)
+  picture.alt = ''
+  badgeElement.replaceChildren(picture, String(number))
 }
 
 function restartAnimation(element, animationClass) {

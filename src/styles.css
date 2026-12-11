@@ -91,6 +91,13 @@ body {
   line-height: 1;
 }
 
+.game-card-picture img,
+.game-card-picture canvas {
+  height: 1em;
+  width: auto;
+  vertical-align: middle;
+}
+
 .picture-pair {
   font-size: clamp(36px, 10vmin, 86px);
   letter-spacing: -0.08em;
@@ -164,6 +171,14 @@ body {
   cursor: pointer;
 }
 
+#home-button img {
+  display: block;
+  width: 44px;
+  height: 44px;
+  margin: auto;
+  object-fit: contain;
+}
+
 #home-button:active {
   transform: translateY(4px);
 }
@@ -211,6 +226,12 @@ body {
   font-weight: 700;
   font-size: 28px;
   box-shadow: 0 6px 0 rgba(0, 0, 0, 0.2);
+}
+
+#level-badge img,
+#points-badge img {
+  height: 1.3em;
+  margin-right: 0.2em;
 }
 
 #level-badge {
@@ -277,6 +298,15 @@ body {
 
 #caption.caption-pop {
   animation: caption-pop 0.35s ease-out;
+}
+
+#caption-picture {
+  flex: none;
+  height: 1.7em;
+}
+
+#caption-picture[hidden] {
+  display: none;
 }
 
 #caption-icon {

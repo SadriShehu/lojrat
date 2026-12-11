@@ -3,7 +3,8 @@ import { playSound, say } from '../kit/audio.js'
 import { showCaption } from '../kit/caption.js'
 import { scaleTo, wobble, easeOutCubic } from '../kit/motions.js'
 import { brightColorIds, brightColors } from '../kit/palette.js'
-import { part, sphere, cone, cylinder, pickRandomExcept } from '../kit/parts.js'
+import { buildObject } from '../kit/objects.js'
+import { pickRandomExcept } from '../kit/parts.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
 import { buildCloud, paintSky } from '../kit/scenery.js'
 import { burstStars } from '../kit/stars.js'
@@ -15,6 +16,7 @@ const MAXIMUM_BALLOONS = 8
 const WANTED_COLOR_CHANCE = 0.4
 const SIDE_MARGIN = 1.1
 const OFFSCREEN_MARGIN = 2
+const BALLOON_HEIGHT = 2.7
 
 const levels = [
   { colorCount: 3, slowestRise: 1.0, fastestRise: 1.3, secondsBetweenBalloons: 0.95 },
@@ -174,9 +176,5 @@ export function startBalloons(stage) {
 }
 
 function buildBalloon(color) {
-  const balloon = new THREE.Group()
-  balloon.add(part(sphere(0.8), color, { scale: [1, 1.2, 1] }))
-  balloon.add(part(cone(0.14, 0.2), color, { position: [0, -1.02, 0] }))
-  balloon.add(part(cylinder(0.015, 1.4), '#ffffff', { position: [0, -1.8, 0] }))
-  return balloon
+  return buildObject('balloon', { height: BALLOON_HEIGHT, color, anchor: 'center' })
 }

@@ -1,9 +1,10 @@
 import * as THREE from 'three'
-import { animalIds, buildAnimal, mouthPositionOf } from '../kit/animals.js'
+import { animalIds, animalPictureAddress, buildAnimal, mouthPositionOf } from '../kit/animals.js'
 import { playSound, say } from '../kit/audio.js'
 import { showCaption } from '../kit/caption.js'
 import { flyTo, hop, scaleTo, wobble, easeInQuad } from '../kit/motions.js'
-import { part, sphere, cone, cylinder, pickRandom, pickRandomExcept, shuffled } from '../kit/parts.js'
+import { buildObject, objectPictureAddress } from '../kit/objects.js'
+import { pickRandom, pickRandomExcept, shuffled } from '../kit/parts.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
 import { buildCloud, buildGround, buildTree, paintSky } from '../kit/scenery.js'
 import { burstStars } from '../kit/stars.js'
@@ -26,7 +27,11 @@ const levels = [
   { fewestWanted: 4, mostWanted: 5, otherFoods: 4 },
 ].slice(0, highestGameLevel)
 
-const foodBuilders = { apple: buildApple, carrot: buildCarrot, banana: buildBanana }
+const foodBuilders = {
+  apple: () => buildObject('apple', { height: 0.95 }),
+  carrot: () => buildObject('carrot', { height: 1.25 }),
+  banana: () => buildObject('banana', { span: 1.2 }),
+}
 const foodIds = Object.keys(foodBuilders)
 
 export function startFeed(stage) {
@@ -93,7 +98,7 @@ export function startFeed(stage) {
     animal.scale.setScalar(0.001)
     stage.root.add(animal)
 
-    showCaption({ icon: animalWords[animalId].emoji, text: animalWords[animalId].feed })
+    showCaption({ picture: animalPictureAddress(animalId), text: animalWords[animalId].feed })
     say(`feed-${animalId}`)
     await scaleTo(stage, animal, ANIMAL_SCALE)
     await stage.wait(0.9)
@@ -111,7 +116,7 @@ export function startFeed(stage) {
     })
 
     function askForWantedFood() {
-      showCaption({ icon: foodWords[wantedFoodId].emoji, text: foodWords[wantedFoodId].want })
+      showCaption({ picture: objectPictureAddress(wantedFoodId), text: foodWords[wantedFoodId].want })
       say(`want-${wantedFoodId}`)
     }
 
@@ -157,7 +162,7 @@ export function startFeed(stage) {
     playSound('chime')
     playSound(animalId)
     say('thanks')
-    showCaption({ icon: animalWords[animalId].emoji, text: thanksWord })
+    showCaption({ picture: animalPictureAddress(animalId), text: thanksWord })
     burstStars(stage, mouthPositionOf(animal))
     hop(stage, animal, { height: 0.9, duration: 0.6 })
     await stage.wait(2.2)
@@ -168,32 +173,4 @@ export function startFeed(stage) {
     if (newLevel) await announceLevel(stage, newLevel, new THREE.Vector3(0, 2, 1.5))
     playRound()
   }
-}
-
-function buildApple() {
-  const apple = new THREE.Group()
-  apple.add(part(sphere(0.42), '#e53935', { position: [0, 0.42, 0], scale: [1, 0.92, 1] }))
-  apple.add(part(cylinder(0.03, 0.22), '#6b3f1d', { position: [0, 0.88, 0] }))
-  apple.add(part(sphere(0.14), '#43a047', { position: [0.14, 0.9, 0], scale: [1, 0.35, 0.6] }))
-  return apple
-}
-
-function buildCarrot() {
-  const carrot = new THREE.Group()
-  carrot.add(part(cone(0.24, 0.95), '#fb8c00', { position: [0, 0.48, 0], rotation: [Math.PI, 0, 0] }))
-  for (const lean of [-0.4, 0, 0.4]) {
-    carrot.add(part(cone(0.07, 0.4), '#43a047', { position: [lean * 0.25, 1.1, 0], rotation: [0, 0, -lean] }))
-  }
-  return carrot
-}
-
-function buildBanana() {
-  const banana = new THREE.Group()
-  banana.add(
-    part(new THREE.TorusGeometry(0.45, 0.13, 12, 24, Math.PI * 0.85), '#fdd835', {
-      position: [0, 0.6, 0],
-      rotation: [0, 0, Math.PI * 1.08],
-    }),
-  )
-  return banana
 }

@@ -3,7 +3,8 @@ import { playSound, say } from '../kit/audio.js'
 import { showCaption } from '../kit/caption.js'
 import { flyTo, scaleTo, wobble, easeInQuad, easeOutCubic } from '../kit/motions.js'
 import { brightColorIds, brightColors } from '../kit/palette.js'
-import { part, box, cylinder, pickRandom, shuffled } from '../kit/parts.js'
+import { buildObject, objectPictureAddress } from '../kit/objects.js'
+import { part, box, pickRandom, shuffled } from '../kit/parts.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
 import { buildCloud, buildGround, buildSun, paintSky } from '../kit/scenery.js'
 import { createShapeGeometry, shapeIds } from '../kit/shapes.js'
@@ -19,9 +20,13 @@ import {
 const POINTS_PER_LEVEL = 5
 const PORTRAIT_WAGON_LIMIT = 2
 const WAGON_SPACING = 2.4
+const WAGON_LENGTH = 2.3
 const ENGINE_LENGTH = 2.6
-const SLOT_HEIGHT = 1.15
-const SLOT_SCALE = 0.9
+const TRAIN_DEPTH = 0.62
+const PANEL_WIDTH = 1.5
+const PANEL_HEIGHT = 0.95
+const SLOT_HEIGHT = 1.05
+const SLOT_SCALE = 0.75
 const LOOSE_SHAPE_SCALE = 1.15
 const LOOSE_SHAPE_SPACING = 2.05
 const LOOSE_ROW_SPACING = 2.7
@@ -221,7 +226,7 @@ export function startTrain(stage) {
   async function sendTrainAway(train) {
     playSound('toot')
     say('train')
-    showCaption({ icon: '🚂', text: trainCall })
+    showCaption({ picture: objectPictureAddress('train'), text: trainCall })
     await stage.wait(0.9)
     playSound('chug')
     await stage.tween({
@@ -295,36 +300,18 @@ function buildRails() {
   return rails
 }
 
-function buildWheel(x, radius = 0.32) {
-  const wheels = new THREE.Group()
-  for (const z of [-0.62, 0.62]) {
-    wheels.add(part(cylinder(radius, 0.14), '#37474f', { position: [x, radius + 0.2, z], rotation: [Math.PI / 2, 0, 0] }))
-  }
-  return wheels
-}
-
 function buildWagon(color, shapeId) {
-  const wagon = new THREE.Group()
-  wagon.add(part(box(2.1, 1.35, 1.2), color, { position: [0, SLOT_HEIGHT, 0] }))
-  wagon.add(part(box(1.7, 1.2, 0.04), '#ffffff', { position: [0, SLOT_HEIGHT, 0.61] }))
-  wagon.add(buildWheel(-0.65), buildWheel(0.65))
-  wagon.add(part(box(0.4, 0.12, 0.2), '#37474f', { position: [1.2, 0.75, 0] }))
-
-  const slot = part(createShapeGeometry(shapeId, 0.04), '#455a64', { position: [0, SLOT_HEIGHT, 0.65] })
+  const wagon = buildObject('wagon', { span: WAGON_LENGTH, color, upright: true })
+  const slot = part(createShapeGeometry(shapeId, 0.04), '#455a64', { position: [0, SLOT_HEIGHT, 0.07] })
   slot.scale.setScalar(SLOT_SCALE)
-  wagon.add(slot)
+  wagon.add(part(box(PANEL_WIDTH, PANEL_HEIGHT, 0.04), '#ffffff', { position: [0, SLOT_HEIGHT, 0.03] }), slot)
+  wagon.position.z = TRAIN_DEPTH
   wagon.userData.slot = slot
   return wagon
 }
 
 function buildEngine() {
-  const engine = new THREE.Group()
-  engine.add(part(box(2.3, 0.9, 1.2), '#e53935', { position: [0, 1.0, 0] }))
-  engine.add(part(box(0.95, 1.1, 1.2), '#c62828', { position: [-0.65, 1.9, 0] }))
-  engine.add(part(box(0.6, 0.5, 0.05), '#bbe6ff', { position: [-0.65, 2.0, 0.61] }))
-  engine.add(part(box(1.15, 0.12, 1.35), '#fdd835', { position: [-0.65, 2.5, 0] }))
-  engine.add(part(cylinder(0.2, 0.75), '#37474f', { position: [0.6, 1.8, 0] }))
-  engine.add(part(cylinder(0.3, 0.16), '#37474f', { position: [0.6, 2.2, 0] }))
-  engine.add(buildWheel(-0.7, 0.38), buildWheel(0.65))
+  const engine = buildObject('train', { span: ENGINE_LENGTH, upright: true })
+  engine.position.z = TRAIN_DEPTH
   return engine
 }
