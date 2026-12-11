@@ -111,25 +111,22 @@ All Albanian text is in `src/strings.js`.
 
 ## Recorded voice
 
-The games have no spoken voice. Most browsers have no Albanian voice. To add a voice:
+The games speak Albanian. Each phrase is an MP3 file in `public/audio/`. The file `public/audio/manifest.json` lists the keys of all the phrases that have a file. There are 248 files.
 
-1. Open `src/strings.js`. The function `buildVoiceLines` gives one key for each phrase, for example `animal-cow` for "Lopa! Muuu!".
-2. Record each phrase as an MP3 file.
-3. Save each file as `public/audio/<key>.mp3`, for example `public/audio/animal-cow.mp3`.
-4. Add each key to the `clips` list in `public/audio/manifest.json`.
+Note: the voice is an AI voice (ElevenLabs, model Eleven v4, voice "Bella"). A person who speaks Albanian must listen to the files. If a phrase sounds wrong, replace its file.
 
-The game plays a clip only if its key is in the manifest. A phrase with no clip stays silent.
+To change a phrase or to add one:
 
-Note: the clip player passed a test in desktop Chrome with a test tone. It has no test on a real phone yet.
+1. Find the key of the phrase. The phrases are in `src/strings.js` and in the files in `src/words/`. For example, the key `find-animal-cow` is for "Ku është lopa?".
+2. Record the phrase as an MP3 file.
+3. Save the file as `public/audio/<key>.mp3`, for example `public/audio/find-animal-cow.mp3`.
+4. Make sure that the key is in the `clips` list in `public/audio/manifest.json`.
 
-The keys are:
+The game plays a clip only if its key is in the manifest. A phrase with no clip stays silent, unless the browser has an Albanian voice.
 
-- `animal-<id>`, `find-animal-<id>`, `feed-<id>` for `cow`, `dog`, `cat`, `sheep`, `pig`, `duck`
-- `color-<id>`, `find-color-<id>` for `red`, `blue`, `yellow`, `green`, `orange`, `pink`
-- `shape-<id>`, `find-shape-<id>` for `circle`, `square`, `triangle`, `star`, `heart`, `diamond`, `moon`
-- `find-shape-<shape id>-<colour id>` for each shape with each colour, for example `find-shape-heart-red`
-- `level-2` to `level-6`
-- `number-1` to `number-5`
-- `praise-0` to `praise-2`
-- `thanks`, `train`
-- `memory-look`, `memory-start`, and `memory-<id>` for each of the 16 animals, for example `memory-cow` for "Lopa!"
+Two groups of files do not say the same words as the caption:
+
+- `animal-<id>` says only the name of the animal, because the sound of the animal plays at the same time.
+- `level-2` to `level-6` say "Bravo, ia dole!" before the level.
+
+Note: the clip player passed a test in desktop Chrome. It has no test on a real phone yet.

@@ -22,7 +22,6 @@ import {
   memoryStartText,
   memoryStartVoiceKey,
   pairCaption,
-  pairVoiceKey,
 } from '../words/memoryWords.js'
 
 const POINTS_PER_LEVEL = 6
@@ -202,7 +201,6 @@ export function startMemory(stage) {
     progress.reward()
     playSound('chime')
     playSound(animalId)
-    say(pairVoiceKey(animalId))
     showCaption({ picture: animalPictureAddress(animalId), text: pairCaption(animalId) })
     pair.forEach((card) => {
       burstStars(stage, card.getWorldPosition(new THREE.Vector3()).setZ(STARS_DEPTH))

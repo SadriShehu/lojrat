@@ -4,6 +4,8 @@ import { objectPictureAddress } from './objects.js'
 import { burstStars } from './stars.js'
 import { levelWord } from '../strings.js'
 
+const LEVEL_CHEER_SECONDS = 3.2
+
 export function createProgress({ highestLevel, pointsPerLevel }) {
   let points = 0
   let earnedLevel = 1
@@ -51,5 +53,5 @@ export async function announceLevel(stage, levelNumber, starsPosition) {
   say(`level-${levelNumber}`)
   showCaption({ picture: objectPictureAddress('trophy'), text: `${levelWord} ${levelNumber}!` })
   burstStars(stage, starsPosition, 20)
-  await stage.wait(1.8)
+  await stage.wait(LEVEL_CHEER_SECONDS)
 }

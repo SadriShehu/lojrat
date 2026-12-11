@@ -75,6 +75,7 @@ export function findColoredShapeText(shapeId, colorId) {
 }
 
 export const levelWord = 'Niveli'
+export const levelCheer = 'Bravo, ia dole!'
 export const highestGameLevel = 6
 
 export const numberWords = ['Një!', 'Dy!', 'Tre!', 'Katër!', 'Pesë!']
@@ -107,7 +108,7 @@ function buildVoiceLines() {
     }
   }
   for (let levelNumber = 2; levelNumber <= highestGameLevel; levelNumber++) {
-    lines[`level-${levelNumber}`] = `${levelWord} ${levelNumber}!`
+    lines[`level-${levelNumber}`] = `${levelCheer} ${levelWord} ${levelNumber}!`
   }
   numberWords.forEach((word, index) => {
     lines[`number-${index + 1}`] = word

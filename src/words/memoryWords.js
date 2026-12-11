@@ -21,10 +21,6 @@ export function pairCaption(animalId) {
   return `${name}! ${call}`
 }
 
-export function pairVoiceKey(animalId) {
-  return `animal-${animalId}`
-}
-
 function buildMemoryVoiceLines() {
   const lines = {
     [memoryLookVoiceKey]: memoryLookText,
