@@ -1,4 +1,4 @@
-# Luajmë!
+# Daba Daba
 
 Nine small games in Albanian for a child of 3 years. The games use three.js.
 
@@ -25,7 +25,7 @@ Nine small games in Albanian for a child of 3 years. The games use three.js.
 
 ## Pictures
 
-The animals, the food, the toys, the train, the trees, the barn, the clouds and the sun are pictures, not three.js models. The pictures always look at the camera. The gallery, the caption, the home button and the points use the same pictures.
+The animals, the food, the toys, the train, the shapes, the letter and number blocks, the trees, the barn, the clouds and the sun are pictures, not three.js models. Most pictures always look at the camera. The caption, the home button and the points use the same pictures.
 
 ### Animals
 
@@ -43,7 +43,29 @@ The size of each animal in the games is in `animalDesigns` in `src/kit/animals.j
 
 The files are in `public/objects/`, one file for each object. The list of the objects is in `src/kit/objects.js`.
 
-The pictures `balloon`, `whiteBall` and `wagon` are white. The game gives them a colour.
+The pictures with `white` in the name, the `balloon` and the `wagon` are white. The game gives them a colour.
+
+### Textures
+
+The files are in `public/textures/`:
+
+- `grass.webp` covers the ground.
+- `hedge.webp` covers the walls and the hedges of the maze.
+- `path.webp` covers the floor of the maze. The game gives it a colour.
+- `track.webp` is the railway track of the train game.
+
+Each texture repeats with no visible edge. To get this, each file is a small picture with its mirror images next to it.
+
+### Game select screen
+
+The files are in `public/ui/`:
+
+- `title.webp` is the name of the game.
+- `covers/<game>.webp` is the cover picture of a game, in the 16:9 format.
+- `logos/<game>.webp` is the name of a game, as a picture with a transparent background.
+- `roundPlate.webp` is the plate of the home button.
+
+A new game needs a cover and a logo with the id of the game in the file name.
 
 ### To change a picture or to add one
 

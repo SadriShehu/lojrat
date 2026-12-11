@@ -28,18 +28,6 @@ export function createPictureTexture(address) {
   return texture
 }
 
-export function paintTintedPicture(canvas, image, color) {
-  const context = canvas.getContext('2d')
-  canvas.width = image.naturalWidth
-  canvas.height = image.naturalHeight
-  context.drawImage(image, 0, 0)
-  context.globalCompositeOperation = 'multiply'
-  context.fillStyle = color
-  context.fillRect(0, 0, canvas.width, canvas.height)
-  context.globalCompositeOperation = 'destination-in'
-  context.drawImage(image, 0, 0)
-}
-
 export function pictureSizeInPixels(address) {
   const { image } = pictureAt(address)
   if (image.naturalHeight === 0) return null

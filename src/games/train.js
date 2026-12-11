@@ -7,8 +7,9 @@ import { buildObject, objectPictureAddress } from '../kit/objects.js'
 import { part, box, pickRandom, shuffled } from '../kit/parts.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
 import { buildCloud, buildGround, buildSun, paintSky } from '../kit/scenery.js'
-import { createShapeGeometry, shapeIds } from '../kit/shapes.js'
+import { shapeIds } from '../kit/shapes.js'
 import { burstStars } from '../kit/stars.js'
+import { createTilingTexture } from '../kit/textures.js'
 import {
   findColoredShapeText,
   findShapeText,
@@ -27,6 +28,10 @@ const PANEL_WIDTH = 1.5
 const PANEL_HEIGHT = 0.95
 const SLOT_HEIGHT = 1.05
 const SLOT_SCALE = 0.75
+const SLOT_COLOR = '#455a64'
+const RAILS_LENGTH = 160
+const RAILS_WIDTH = 1.7
+const TRACK_PICTURE_SHAPE = 2048 / 163
 const LOOSE_SHAPE_SCALE = 1.15
 const LOOSE_SHAPE_SPACING = 2.05
 const LOOSE_ROW_SPACING = 2.7
@@ -42,6 +47,16 @@ const levels = [
   { knownShapes: 6, wagons: 3, colorDecoys: 3 },
   { knownShapes: 7, wagons: 3, colorDecoys: 3 },
 ].slice(0, highestGameLevel)
+
+const shapeObjectIds = {
+  circle: 'whiteCircle',
+  square: 'whiteSquare',
+  triangle: 'whiteTriangle',
+  star: 'whiteStar',
+  heart: 'whiteHeart',
+  diamond: 'whiteDiamond',
+  moon: 'whiteMoon',
+}
 
 export function startTrain(stage) {
   const progress = createProgress({ highestLevel: levels.length, pointsPerLevel: POINTS_PER_LEVEL })
@@ -137,7 +152,7 @@ export function startTrain(stage) {
     })
 
     const looseShapes = looseItems.map((item, index) => {
-      const looseShape = part(createShapeGeometry(item.shapeId), brightColors[item.colorId])
+      const looseShape = buildShape(item.shapeId, brightColors[item.colorId])
       looseShape.position.copy(positions[index])
       looseShape.userData = item
       looseShape.scale.setScalar(0.001)
@@ -251,7 +266,8 @@ export function startTrain(stage) {
 
   async function introduceShape(shapeId) {
     const color = brightColors[pickRandom(brightColorIds)]
-    const showpiece = part(createShapeGeometry(shapeId), color, { position: [0, 1.6, 2.5] })
+    const showpiece = buildShape(shapeId, color, { upright: true })
+    showpiece.position.set(0, 1.6, 2.5)
     showpiece.scale.setScalar(0.001)
     stage.root.add(showpiece)
     say(`shape-${shapeId}`)
@@ -293,16 +309,25 @@ function chooseColorDecoys(cargo, decoyCount) {
 }
 
 function buildRails() {
-  const rails = new THREE.Group()
-  rails.add(part(box(160, 0.12, 1.5), '#8d6e63', { position: [0, 0.06, 0] }))
-  rails.add(part(box(160, 0.1, 0.1), '#546e7a', { position: [0, 0.17, 0.55] }))
-  rails.add(part(box(160, 0.1, 0.1), '#546e7a', { position: [0, 0.17, -0.55] }))
+  const track = createTilingTexture('track')
+  const rails = new THREE.Mesh(
+    new THREE.PlaneGeometry(RAILS_LENGTH, RAILS_WIDTH),
+    new THREE.MeshBasicMaterial({ map: track, transparent: true }),
+  )
+  track.repeat.x = RAILS_LENGTH / (RAILS_WIDTH * TRACK_PICTURE_SHAPE)
+  rails.rotation.x = -Math.PI / 2
+  rails.position.y = 0.03
   return rails
+}
+
+function buildShape(shapeId, color, options) {
+  return buildObject(shapeObjectIds[shapeId], { span: 1, anchor: 'center', color, ...options })
 }
 
 function buildWagon(color, shapeId) {
   const wagon = buildObject('wagon', { span: WAGON_LENGTH, color, upright: true })
-  const slot = part(createShapeGeometry(shapeId, 0.04), '#455a64', { position: [0, SLOT_HEIGHT, 0.07] })
+  const slot = buildShape(shapeId, SLOT_COLOR, { upright: true })
+  slot.position.set(0, SLOT_HEIGHT, 0.07)
   slot.scale.setScalar(SLOT_SCALE)
   wagon.add(part(box(PANEL_WIDTH, PANEL_HEIGHT, 0.04), '#ffffff', { position: [0, SLOT_HEIGHT, 0.03] }), slot)
   wagon.position.z = TRAIN_DEPTH

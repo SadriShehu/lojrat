@@ -9,42 +9,28 @@ import { startMemory } from './games/memory.js'
 import { startNumbers } from './games/numbers.js'
 import { startPuzzle } from './games/puzzle.js'
 import { startTrain } from './games/train.js'
-import { animalPictureAddress } from './kit/animals.js'
 import { loadRecordedClipList, stopSpeech, unlockAudio } from './kit/audio.js'
 import { objectPictureAddress } from './kit/objects.js'
-import { brightColors } from './kit/palette.js'
-import { loadPicture, paintTintedPicture } from './kit/pictures.js'
 import { createStage } from './kit/stage.js'
 import { galleryTitle, gameTitles } from './strings.js'
 
 const MAXIMUM_PIXEL_RATIO = 2
 const LONGEST_FRAME_SECONDS = 0.1
+const TITLE_PICTURE = './ui/title.webp'
+const ROUND_PLATE_PICTURE = './ui/roundPlate.webp'
+const COVER_FOLDER = './ui/covers'
+const LOGO_FOLDER = './ui/logos'
 
 const games = [
-  { id: 'farm', pictures: [{ address: animalPictureAddress('cow') }], cardColor: '#58b947', start: startFarm },
-  {
-    id: 'balloons',
-    pictures: [{ address: objectPictureAddress('balloon'), color: brightColors.red }],
-    cardColor: '#3d9be9',
-    start: startBalloons,
-  },
-  { id: 'feed', pictures: [{ address: objectPictureAddress('apple') }], cardColor: '#f2913d', start: startFeed },
-  { id: 'train', pictures: [{ address: objectPictureAddress('train') }], cardColor: '#a35fd0', start: startTrain },
-  { id: 'letters', pictureBlocks: ['A', 'B', 'C'], cardColor: '#e2557b', start: startLetters },
-  { id: 'numbers', pictureBlocks: ['1', '2', '3'], cardColor: '#17a2a2', start: startNumbers },
-  {
-    id: 'maze',
-    pictures: [{ address: animalPictureAddress('mouse') }, { address: objectPictureAddress('cheese') }],
-    cardColor: '#8a6d3b',
-    start: startMaze,
-  },
-  { id: 'puzzle', pictures: [{ address: objectPictureAddress('puzzle') }], cardColor: '#5b6ee1', start: startPuzzle },
-  {
-    id: 'memory',
-    pictures: [{ address: animalPictureAddress('chick') }, { address: animalPictureAddress('chick') }],
-    cardColor: '#d9483b',
-    start: startMemory,
-  },
+  { id: 'farm', cardColor: '#58b947', start: startFarm },
+  { id: 'balloons', cardColor: '#3d9be9', start: startBalloons },
+  { id: 'feed', cardColor: '#f2913d', start: startFeed },
+  { id: 'train', cardColor: '#a35fd0', start: startTrain },
+  { id: 'letters', cardColor: '#e2557b', start: startLetters },
+  { id: 'numbers', cardColor: '#17a2a2', start: startNumbers },
+  { id: 'maze', cardColor: '#8a6d3b', start: startMaze },
+  { id: 'puzzle', cardColor: '#5b6ee1', start: startPuzzle },
+  { id: 'memory', cardColor: '#d9483b', start: startMemory },
 ]
 
 const canvas = document.getElementById('stage-canvas')
@@ -55,7 +41,8 @@ const frameTimer = new THREE.Timer()
 let activeStage = null
 
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAXIMUM_PIXEL_RATIO))
-homeButton.append(buildPicture({ address: objectPictureAddress('house') }))
+homeButton.style.backgroundImage = `url(${ROUND_PLATE_PICTURE})`
+homeButton.append(buildPicture(objectPictureAddress('house')))
 buildGallery()
 loadRecordedClipList()
 
@@ -75,43 +62,29 @@ renderer.setAnimationLoop((timestamp) => {
 })
 
 function buildGallery() {
-  document.getElementById('gallery-title').textContent = galleryTitle
   const cards = document.getElementById('gallery-cards')
+  document.getElementById('gallery-title').append(buildPicture(TITLE_PICTURE, galleryTitle))
   for (const game of games) {
     const card = document.createElement('button')
-    const picture = document.createElement('span')
-    const title = document.createElement('span')
+    const cover = buildPicture(`${COVER_FOLDER}/${game.id}.webp`)
+    const logo = buildPicture(`${LOGO_FOLDER}/${game.id}.webp`)
     card.className = 'game-card'
-    card.style.background = game.cardColor
+    card.style.setProperty('--card-color', game.cardColor)
     card.dataset.game = game.id
-    picture.className = 'game-card-picture'
-    picture.classList.toggle('picture-pair', (game.pictures ?? []).length > 1)
-    if (game.pictureBlocks) picture.append(...game.pictureBlocks.map(buildPictureBlock))
-    else picture.append(...game.pictures.map(buildPicture))
-    title.textContent = gameTitles[game.id]
-    card.append(picture, title)
+    card.setAttribute('aria-label', gameTitles[game.id])
+    cover.className = 'game-card-cover'
+    logo.className = 'game-card-logo'
+    card.append(cover, logo)
     card.addEventListener('click', () => openGame(game))
     cards.append(card)
   }
 }
 
-function buildPicture({ address, color }) {
-  if (!color) {
-    const image = document.createElement('img')
-    image.src = address
-    image.alt = ''
-    return image
-  }
-  const canvas = document.createElement('canvas')
-  loadPicture(address).then((image) => paintTintedPicture(canvas, image, color))
-  return canvas
-}
-
-function buildPictureBlock(glyph) {
-  const block = document.createElement('span')
-  block.className = 'picture-block'
-  block.textContent = glyph
-  return block
+function buildPicture(address, description = '') {
+  const picture = document.createElement('img')
+  picture.src = address
+  picture.alt = description
+  return picture
 }
 
 function openGame(game) {

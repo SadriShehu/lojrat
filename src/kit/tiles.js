@@ -1,18 +1,20 @@
 import * as THREE from 'three'
-import { part, box } from './parts.js'
+import { buildObject } from './objects.js'
 
 const TEXTURE_SIZE = 256
 const TILE_SIZE = 1.4
-const TILE_DEPTH = 0.3
+const GLYPH_SIZE = TILE_SIZE * 0.78
+const GLYPH_DROP = TILE_SIZE * 0.03
 
 export function buildGlyphTile(glyph, color, glyphColor = '#ffffff') {
-  const tile = new THREE.Group()
+  const tile = buildObject('whiteBlock', { span: TILE_SIZE, anchor: 'center', color, upright: true })
   const face = new THREE.Mesh(
-    new THREE.PlaneGeometry(TILE_SIZE * 0.92, TILE_SIZE * 0.92),
+    new THREE.PlaneGeometry(GLYPH_SIZE, GLYPH_SIZE),
     new THREE.MeshBasicMaterial({ map: drawGlyphTexture(glyph, glyphColor), transparent: true }),
   )
-  face.position.z = TILE_DEPTH / 2 + 0.01
-  tile.add(part(box(TILE_SIZE, TILE_SIZE, TILE_DEPTH), color), face)
+  face.position.set(0, -GLYPH_DROP, 0.02)
+  face.renderOrder = 1
+  tile.add(face)
   tile.userData.glyph = glyph
   return tile
 }
@@ -23,7 +25,7 @@ function drawGlyphTexture(glyph, glyphColor) {
   canvas.height = TEXTURE_SIZE
   const context = canvas.getContext('2d')
   const fontSize = glyph.length > 1 ? 130 : 190
-  context.font = `bold ${fontSize}px "Trebuchet MS", "Avenir Next", system-ui, sans-serif`
+  context.font = `bold ${fontSize}px ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", "Avenir Next", system-ui, sans-serif`
   context.textAlign = 'center'
   context.textBaseline = 'middle'
   context.fillStyle = glyphColor

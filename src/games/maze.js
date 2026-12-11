@@ -4,10 +4,11 @@ import { playSound, say } from '../kit/audio.js'
 import { showCaption } from '../kit/caption.js'
 import { hop, scaleTo, easeInQuad } from '../kit/motions.js'
 import { buildObject, objectPictureAddress } from '../kit/objects.js'
-import { part, sphere, box, pickRandom, pickRandomExcept, shuffled } from '../kit/parts.js'
+import { sphere, pickRandom, pickRandomExcept, shuffled } from '../kit/parts.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
 import { buildGround, paintSky } from '../kit/scenery.js'
 import { burstStars } from '../kit/stars.js'
+import { createTilingTexture, texturedPart, tiledBox } from '../kit/textures.js'
 import { praiseWords } from '../strings.js'
 import {
   leadText,
@@ -42,11 +43,13 @@ const PORTRAIT_TOP_BAND_PIXELS = 165
 const LANDSCAPE_TOP_BAND_PIXELS = 100
 const BOTTOM_BAND_SHARE = 0.03
 
-const FLOOR_COLORS = ['#fbeec8', '#f2dfa9']
+const FLOOR_COLORS = ['#fff3cf', '#f5e2ad']
 const GOAL_FLOOR_COLOR = '#ffd54f'
-const HEDGE_COLOR = '#4c9a52'
-const WALL_COLOR = '#3f8546'
-const ARROW_COLOR = '#ff5722'
+const HEDGE_COLOR = '#ffffff'
+const WALL_COLOR = '#cfe6c8'
+const PATH_TILE_SIZE = 2
+const HEDGE_TILE_SIZE = 1.6
+const ARROW_SPAN = 1.25
 
 const levels = [
   { longSide: 2, shortSide: 2, fewestChoices: 1, mostChoices: 1, longestDeadEnd: 1 },
@@ -126,11 +129,16 @@ export function startMaze(stage) {
   }
 
   function buildMazeScene() {
+    const pathTexture = createTilingTexture('path')
+    const hedgeTexture = createTilingTexture('hedge')
     mazeScene = new THREE.Group()
     for (let cell = 0; cell < maze.columns * maze.rows; cell++) {
       const position = cellPosition(cell)
-      if (maze.links[cell].length === 0) mazeScene.add(buildHedge(position))
-      else mazeScene.add(buildFloorTile(cell, position), ...buildWallsAround(cell, position))
+      if (maze.links[cell].length === 0) {
+        mazeScene.add(buildHedge(position, hedgeTexture))
+        continue
+      }
+      mazeScene.add(buildFloorTile(cell, position, pathTexture), ...buildWallsAround(cell, position, hedgeTexture))
     }
     animal = buildWalker(pair.animalId)
     animal.position.copy(cellPosition(maze.start))
@@ -141,21 +149,21 @@ export function startMaze(stage) {
     stage.root.add(mazeScene)
   }
 
-  function buildFloorTile(cell, position) {
+  function buildFloorTile(cell, position, pathTexture) {
     const isDarkTile = (cell % maze.columns + Math.floor(cell / maze.columns)) % 2 === 1
     const color = cell === maze.goal ? GOAL_FLOOR_COLOR : FLOOR_COLORS[Number(isDarkTile)]
-    return part(box(CELL_SIZE, FLOOR_THICKNESS, CELL_SIZE), color, {
+    return texturedPart(tiledBox(CELL_SIZE, FLOOR_THICKNESS, CELL_SIZE, PATH_TILE_SIZE), pathTexture, color, {
       position: [position.x, FLOOR_THICKNESS / 2, position.z],
     })
   }
 
-  function buildWallsAround(cell, position) {
+  function buildWallsAround(cell, position, hedgeTexture) {
     return sidesOf(cell, maze.columns, maze.rows)
       .filter(({ neighbor }) => needsWall(cell, neighbor))
       .map(({ columnStep, rowStep }) => {
         const length = CELL_SIZE + WALL_THICKNESS
         const size = columnStep === 0 ? [length, WALL_HEIGHT, WALL_THICKNESS] : [WALL_THICKNESS, WALL_HEIGHT, length]
-        return part(box(...size), WALL_COLOR, {
+        return texturedPart(tiledBox(...size, HEDGE_TILE_SIZE), hedgeTexture, WALL_COLOR, {
           position: [
             position.x + (columnStep * CELL_SIZE) / 2,
             WALL_HEIGHT / 2,
@@ -429,32 +437,28 @@ function buildWalker(animalId) {
   return walker
 }
 
-function buildHedge(position) {
+function buildHedge(position, hedgeTexture) {
   const hedge = new THREE.Group()
-  hedge.add(part(box(CELL_SIZE, HEDGE_HEIGHT, CELL_SIZE), HEDGE_COLOR, { position: [0, HEDGE_HEIGHT / 2, 0] }))
-  hedge.add(part(sphere(0.6), '#63b567', { position: [0, HEDGE_HEIGHT, 0], scale: [1.2, 0.5, 1.2] }))
+  hedge.add(
+    texturedPart(tiledBox(CELL_SIZE, HEDGE_HEIGHT, CELL_SIZE, HEDGE_TILE_SIZE), hedgeTexture, HEDGE_COLOR, {
+      position: [0, HEDGE_HEIGHT / 2, 0],
+    }),
+    texturedPart(sphere(0.6), hedgeTexture, HEDGE_COLOR, { position: [0, HEDGE_HEIGHT, 0], scale: [1.2, 0.5, 1.2] }),
+  )
   hedge.position.set(position.x, 0, position.z)
   return hedge
 }
 
 function buildArrow() {
-  const outline = new THREE.Shape()
-    .moveTo(0, 0.75)
-    .lineTo(0.62, 0.05)
-    .lineTo(0.26, 0.05)
-    .lineTo(0.26, -0.6)
-    .lineTo(-0.26, -0.6)
-    .lineTo(-0.26, 0.05)
-    .lineTo(-0.62, 0.05)
-  const geometry = new THREE.ExtrudeGeometry(outline, { depth: 0.12, bevelEnabled: false })
-  geometry.rotateX(Math.PI / 2)
   const glow = new THREE.Mesh(
     new THREE.CircleGeometry(0.88, 32),
     new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false }),
   )
+  const pointer = buildObject('arrow', { span: ARROW_SPAN, anchor: 'center', upright: true })
+  const arrow = new THREE.Group()
   glow.rotation.x = -Math.PI / 2
   glow.position.y = -0.13
-  const arrow = new THREE.Group()
-  arrow.add(glow, new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: ARROW_COLOR })))
+  pointer.rotation.set(-Math.PI / 2, 0, Math.PI)
+  arrow.add(glow, pointer)
   return arrow
 }

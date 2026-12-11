@@ -4,6 +4,7 @@ const PICTURE_FOLDER = './objects'
 
 export const objectIds = [
   'apple',
+  'arrow',
   'ball',
   'balloon',
   'banana',
@@ -32,6 +33,14 @@ export const objectIds = [
   'trophy',
   'wagon',
   'whiteBall',
+  'whiteBlock',
+  'whiteCircle',
+  'whiteDiamond',
+  'whiteHeart',
+  'whiteMoon',
+  'whiteSquare',
+  'whiteStar',
+  'whiteTriangle',
 ]
 
 objectIds.forEach((objectId) => loadPicture(objectPictureAddress(objectId)))

@@ -40,7 +40,7 @@ export function startFeed(stage) {
   let foodRowCount = 1
 
   paintSky(stage)
-  stage.root.add(buildGround('#8bd96a'))
+  stage.root.add(buildGround())
   addBackdrop()
   frameScene()
   playRound()

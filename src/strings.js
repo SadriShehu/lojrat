@@ -1,4 +1,4 @@
-export const galleryTitle = 'Luajmë!'
+export const galleryTitle = 'Daba Daba'
 
 export const gameTitles = {
   farm: 'Ferma e kafshëve',
