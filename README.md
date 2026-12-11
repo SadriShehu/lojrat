@@ -45,7 +45,7 @@ The files are in `public/objects/`, one file for each object. The list of the ob
 
 The pictures with `white` in the name, the `balloon` and the `wagon` are white. The game gives them a colour.
 
-The flowers on the ground (`daisies`, `tulips` and `pinkFlowers`) stand up from the grass. Each game says where the flowers can grow, so that they do not cover the things that the child must tap.
+The flowers (`daisies`, `tulips` and `pinkFlowers`) and the grass tufts (`grassTuftLow` and `grassTuftTall`) stand up from the ground. Each game says where they can grow, so that they do not cover the things that the child must tap.
 
 ### Textures
 

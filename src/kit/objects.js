@@ -21,6 +21,8 @@ export const objectIds = [
   'egg',
   'fish',
   'grass',
+  'grassTuftLow',
+  'grassTuftTall',
   'heart',
   'honey',
   'house',

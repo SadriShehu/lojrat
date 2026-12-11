@@ -6,7 +6,7 @@ import { brightColorIds, brightColors } from '../kit/palette.js'
 import { buildObject, objectPictureAddress } from '../kit/objects.js'
 import { part, box, pickRandom, shuffled } from '../kit/parts.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
-import { buildCloud, buildFlowers, buildGround, buildSun, paintSky } from '../kit/scenery.js'
+import { buildCloud, buildMeadowPlants, buildGround, buildSun, paintSky } from '../kit/scenery.js'
 import { shapeIds } from '../kit/shapes.js'
 import { burstStars } from '../kit/stars.js'
 import { createTilingTexture } from '../kit/textures.js'
@@ -70,7 +70,7 @@ export function startTrain(stage) {
   let wantedSlot = null
 
   paintSky(stage)
-  stage.root.add(buildGround(), buildRails(), buildFlowers({ count: FLOWER_COUNT, area: flowerArea, keepClear: [trackPlace, shapesPlace] }))
+  stage.root.add(buildGround(), buildRails(), buildMeadowPlants({ flowerCount: FLOWER_COUNT, area: flowerArea, keepClear: [trackPlace, shapesPlace] }))
   addBackdrop()
   runTrain()
 

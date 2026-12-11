@@ -7,11 +7,15 @@ const GROUND_RADIUS = 80
 const GRASS_TILE_SIZE = 24
 const FLOWER_HEIGHT = 0.62
 const FLOWER_SPACING = 1.3
-const FLOWER_PLACING_ATTEMPTS = 40
+const TUFT_HEIGHT = 0.36
+const TUFT_SPACING = 0.75
+const TUFTS_FOR_EACH_FLOWER = 4
+const PLANT_PLACING_ATTEMPTS = 40
 const SKY_TOP_COLOR = '#63bdfb'
 const SKY_HORIZON_COLOR = '#d3f0ff'
 
 const flowerIds = ['daisies', 'tulips', 'pinkFlowers']
+const tuftIds = ['grassTuftLow', 'grassTuftTall']
 const skyTexture = drawSkyTexture()
 
 export function paintSky(stage) {
@@ -41,42 +45,49 @@ export function buildSun() {
   return buildObject('sun', { span: 3.8, anchor: 'center' })
 }
 
-export function buildFlowers({ count, area, keepClear = [] }) {
-  const flowers = new THREE.Group()
-  const spots = chooseFlowerSpots(count, area, keepClear)
-  flowerIds.forEach((flowerId, kind) => {
-    const address = objectPictureAddress(flowerId)
+export function buildMeadowPlants({ flowerCount, area, keepClear = [] }) {
+  const plants = new THREE.Group()
+  const flowerSpots = choosePlantSpots(flowerCount, area, keepClear, FLOWER_SPACING)
+  const tuftSpots = choosePlantSpots(flowerCount * TUFTS_FOR_EACH_FLOWER, area, keepClear, TUFT_SPACING)
+  plants.add(...buildPlants(flowerIds, flowerSpots, FLOWER_HEIGHT), ...buildPlants(tuftIds, tuftSpots, TUFT_HEIGHT))
+  return plants
+}
+
+function buildPlants(plantIds, spots, plantHeight) {
+  return plantIds.flatMap((plantId, kind) => {
+    const address = objectPictureAddress(plantId)
     const material = new THREE.SpriteMaterial({ map: createPictureTexture(address), alphaTest: 0.02 })
     const sprites = spots
-      .filter((_, index) => index % flowerIds.length === kind)
+      .filter((_, index) => index % plantIds.length === kind)
       .map((spot) => {
         const sprite = new THREE.Sprite(material)
         sprite.position.set(spot.x, 0, spot.z)
         sprite.scale.setScalar(0.001)
-        flowers.add(sprite)
         return sprite
       })
-    loadPicture(address).then(() => sprites.forEach((sprite) => fitFlower(sprite, pictureSizeInPixels(address))))
+    loadPicture(address).then(() => {
+      sprites.forEach((sprite) => fitPlant(sprite, pictureSizeInPixels(address), plantHeight))
+    })
+    return sprites
   })
-  return flowers
 }
 
-function fitFlower(sprite, pixels) {
-  const height = FLOWER_HEIGHT * (0.8 + Math.random() * 0.45)
+function fitPlant(sprite, pixels, plantHeight) {
+  const height = plantHeight * (0.8 + Math.random() * 0.45)
   const unitsPerPixel = height / pixels.contentHeight
   sprite.scale.set(pixels.width * unitsPerPixel, pixels.height * unitsPerPixel, 1)
   sprite.position.y = height / 2
 }
 
-function chooseFlowerSpots(count, area, keepClear) {
+function choosePlantSpots(count, area, keepClear, spacing) {
   const spots = []
-  for (let attempt = 0; attempt < count * FLOWER_PLACING_ATTEMPTS && spots.length < count; attempt++) {
+  for (let attempt = 0; attempt < count * PLANT_PLACING_ATTEMPTS && spots.length < count; attempt++) {
     const spot = {
       x: area.minX + Math.random() * (area.maxX - area.minX),
       z: area.minZ + Math.random() * (area.maxZ - area.minZ),
     }
     const isInClearPlace = keepClear.some((place) => isInside(spot, place))
-    const isTooClose = spots.some((other) => Math.hypot(other.x - spot.x, other.z - spot.z) < FLOWER_SPACING)
+    const isTooClose = spots.some((other) => Math.hypot(other.x - spot.x, other.z - spot.z) < spacing)
     if (!isInClearPlace && !isTooClose) spots.push(spot)
   }
   return spots

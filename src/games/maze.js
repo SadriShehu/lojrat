@@ -6,7 +6,7 @@ import { hop, scaleTo, easeInQuad } from '../kit/motions.js'
 import { buildObject, objectPictureAddress } from '../kit/objects.js'
 import { sphere, pickRandom, pickRandomExcept, shuffled } from '../kit/parts.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
-import { buildFlowers, buildGround, paintSky } from '../kit/scenery.js'
+import { buildGround, buildMeadowPlants, paintSky } from '../kit/scenery.js'
 import { burstStars } from '../kit/stars.js'
 import { createTilingTexture, texturedPart, tiledBox } from '../kit/textures.js'
 import { praiseWords } from '../strings.js'
@@ -180,8 +180,8 @@ export function startMaze(stage) {
   function buildFlowersAround() {
     const halfWidth = (maze.columns * CELL_SIZE) / 2 + FLOWER_GAP
     const halfDepth = (maze.rows * CELL_SIZE) / 2 + FLOWER_GAP
-    return buildFlowers({
-      count: FLOWER_COUNT,
+    return buildMeadowPlants({
+      flowerCount: FLOWER_COUNT,
       area: {
         minX: -halfWidth - FLOWER_RING_WIDTH,
         maxX: halfWidth + FLOWER_RING_WIDTH,

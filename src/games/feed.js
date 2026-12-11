@@ -6,7 +6,7 @@ import { flyTo, hop, scaleTo, wobble, easeInQuad } from '../kit/motions.js'
 import { buildObject, objectPictureAddress } from '../kit/objects.js'
 import { pickRandom, pickRandomExcept, shuffled } from '../kit/parts.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
-import { buildCloud, buildFlowers, buildGround, buildTree, paintSky } from '../kit/scenery.js'
+import { buildCloud, buildMeadowPlants, buildGround, buildTree, paintSky } from '../kit/scenery.js'
 import { burstStars } from '../kit/stars.js'
 import { animalWords, foodWords, highestGameLevel, numberWords, thanksWord } from '../strings.js'
 
@@ -44,7 +44,7 @@ export function startFeed(stage) {
   let foodRowCount = 1
 
   paintSky(stage)
-  stage.root.add(buildGround(), buildFlowers({ count: FLOWER_COUNT, area: flowerArea, keepClear: [feedingPlace] }))
+  stage.root.add(buildGround(), buildMeadowPlants({ flowerCount: FLOWER_COUNT, area: flowerArea, keepClear: [feedingPlace] }))
   addBackdrop()
   frameScene()
   playRound()
