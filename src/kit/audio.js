@@ -2,6 +2,7 @@ import { voiceLines } from '../strings.js'
 import { letterVoiceLines } from '../words/letterWords.js'
 import { countVoiceLines } from '../words/countWords.js'
 import { mazeVoiceLines } from '../words/mazeWords.js'
+import { memoryVoiceLines } from '../words/memoryWords.js'
 import { puzzleVoiceLines } from '../words/puzzleWords.js'
 
 const allVoiceLines = {
@@ -9,6 +10,7 @@ const allVoiceLines = {
   ...letterVoiceLines,
   ...countVoiceLines,
   ...mazeVoiceLines,
+  ...memoryVoiceLines,
   ...puzzleVoiceLines,
 }
 

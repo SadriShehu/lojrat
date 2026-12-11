@@ -9,6 +9,7 @@ export const gameTitles = {
   numbers: 'Numrat',
   maze: 'Labirinti',
   puzzle: 'Pazëlli',
+  memory: 'Kujtesa',
 }
 
 export const animalWords = {

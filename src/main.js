@@ -5,6 +5,7 @@ import { startFarm } from './games/farm.js'
 import { startFeed } from './games/feed.js'
 import { startLetters } from './games/letters.js'
 import { startMaze } from './games/maze.js'
+import { startMemory } from './games/memory.js'
 import { startNumbers } from './games/numbers.js'
 import { startPuzzle } from './games/puzzle.js'
 import { startTrain } from './games/train.js'
@@ -24,6 +25,7 @@ const games = [
   { id: 'numbers', pictureBlocks: ['1', '2', '3'], cardColor: '#17a2a2', start: startNumbers },
   { id: 'maze', picture: '🐭🧀', cardColor: '#8a6d3b', start: startMaze },
   { id: 'puzzle', picture: '🧩', cardColor: '#5b6ee1', start: startPuzzle },
+  { id: 'memory', picture: '🐥🐥', cardColor: '#d9483b', start: startMemory },
 ]
 
 const canvas = document.getElementById('stage-canvas')

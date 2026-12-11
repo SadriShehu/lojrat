@@ -1,6 +1,6 @@
 # Luajmë!
 
-Eight small games in Albanian for a child of 3 years. The games use three.js.
+Nine small games in Albanian for a child of 3 years. The games use three.js.
 
 | Game | What the child does |
 | --- | --- |
@@ -12,6 +12,7 @@ Eight small games in Albanian for a child of 3 years. The games use three.js.
 | Numrat | Counts the objects and taps the number, or taps the number that the caption shows. |
 | Labirinti | Helps an animal to find its food in a maze. |
 | Pazëlli | Moves the tiles to build a picture. |
+| Kujtesa | Turns two cards to find the same animal. In the first levels, the child sees all the cards for a moment before the game starts. |
 
 ## Points and levels
 
@@ -19,6 +20,7 @@ Eight small games in Albanian for a child of 3 years. The games use three.js.
 - A correct tap gives 1 point. A wrong tap removes 1 point. The points do not go below 0.
 - The level goes up when the child has sufficient points. The level does not go down.
 - The points and the level start again each time the child opens a game.
+- In Kujtesa, a pair gives 1 point. A wrong pair does not remove a point, because the child must turn cards to learn where the animals are.
 - The shared code is in `src/kit/progress.js`.
 
 ## Animal pictures
@@ -93,3 +95,4 @@ The keys are:
 - `number-1` to `number-5`
 - `praise-0` to `praise-2`
 - `thanks`, `train`
+- `memory-look`, `memory-start`, and `memory-<id>` for each of the 16 animals, for example `memory-cow` for "Lopa!"

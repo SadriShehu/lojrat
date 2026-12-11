@@ -51,9 +51,12 @@ body {
 }
 
 #gallery-cards {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: clamp(10px, 2.4vmin, 24px);
+  --card-columns: 4;
+  --card-gap: clamp(10px, 2.4vmin, 24px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--card-gap);
   width: min(100%, 1200px);
   flex: 0 1 auto;
 }
@@ -65,8 +68,9 @@ body {
   justify-content: center;
   gap: 6px;
   aspect-ratio: 4 / 3;
-  max-height: 34dvh;
-  width: 100%;
+  max-height: 23dvh;
+  flex: 0 0 auto;
+  width: calc((100% - (var(--card-columns) - 1) * var(--card-gap)) / var(--card-columns) - 0.1px);
   border: 0;
   border-radius: 32px;
   color: #ffffff;
@@ -127,12 +131,22 @@ body {
 
 @media (orientation: portrait) {
   #gallery-cards {
-    grid-template-columns: repeat(2, 1fr);
+    --card-columns: 2;
   }
 
   .game-card {
     aspect-ratio: 1 / 1;
-    max-height: 18dvh;
+    max-height: 15dvh;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 480px) {
+  .game-card {
+    gap: 2px;
+  }
+
+  .game-card-picture:not(.picture-pair) {
+    font-size: 13vmin;
   }
 }
 
