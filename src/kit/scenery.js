@@ -1,10 +1,9 @@
 import * as THREE from 'three'
 import { buildObject } from './objects.js'
-import { part } from './parts.js'
 import { createTilingTexture } from './textures.js'
 
 const GROUND_RADIUS = 80
-const GRASS_TILE_SIZE = 5
+const GRASS_TILE_SIZE = 24
 const SKY_TOP_COLOR = '#63bdfb'
 const SKY_HORIZON_COLOR = '#d3f0ff'
 
@@ -16,9 +15,12 @@ export function paintSky(stage) {
 
 export function buildGround() {
   const grass = createTilingTexture('grass')
-  const ground = part(new THREE.CircleGeometry(GROUND_RADIUS, 48), '#ffffff', { rotation: [-Math.PI / 2, 0, 0] })
+  const ground = new THREE.Mesh(
+    new THREE.CircleGeometry(GROUND_RADIUS, 48),
+    new THREE.MeshBasicMaterial({ map: grass }),
+  )
   grass.repeat.setScalar((GROUND_RADIUS * 2) / GRASS_TILE_SIZE)
-  ground.material.map = grass
+  ground.rotation.x = -Math.PI / 2
   return ground
 }
 
