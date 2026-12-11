@@ -6,7 +6,7 @@ import { flyTo, hop, scaleTo, wobble, easeInQuad } from '../kit/motions.js'
 import { buildObject, objectPictureAddress } from '../kit/objects.js'
 import { pickRandom, pickRandomExcept, shuffled } from '../kit/parts.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
-import { buildCloud, buildGround, buildTree, paintSky } from '../kit/scenery.js'
+import { buildCloud, buildFlowers, buildGround, buildTree, paintSky } from '../kit/scenery.js'
 import { burstStars } from '../kit/stars.js'
 import { animalWords, foodWords, highestGameLevel, numberWords, thanksWord } from '../strings.js'
 
@@ -17,6 +17,10 @@ const FIRST_FOOD_ROW_Z = 3.8
 const FOOD_ROW_SPACING = 1.9
 const LONGEST_FOOD_ROW = 5
 const NUMBER_COLOR = '#e53935'
+const FLOWER_COUNT = 16
+
+const flowerArea = { minX: -8, maxX: 8, minZ: -6, maxZ: 8 }
+const feedingPlace = { minX: -4.4, maxX: 4.4, minZ: -1.5, maxZ: 9 }
 
 const levels = [
   { fewestWanted: 1, mostWanted: 2, otherFoods: 0 },
@@ -40,7 +44,7 @@ export function startFeed(stage) {
   let foodRowCount = 1
 
   paintSky(stage)
-  stage.root.add(buildGround())
+  stage.root.add(buildGround(), buildFlowers({ count: FLOWER_COUNT, area: flowerArea, keepClear: [feedingPlace] }))
   addBackdrop()
   frameScene()
   playRound()

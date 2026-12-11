@@ -6,7 +6,7 @@ import { brightColorIds, brightColors } from '../kit/palette.js'
 import { buildObject, objectPictureAddress } from '../kit/objects.js'
 import { part, box, pickRandom, shuffled } from '../kit/parts.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
-import { buildCloud, buildGround, buildSun, paintSky } from '../kit/scenery.js'
+import { buildCloud, buildFlowers, buildGround, buildSun, paintSky } from '../kit/scenery.js'
 import { shapeIds } from '../kit/shapes.js'
 import { burstStars } from '../kit/stars.js'
 import { createTilingTexture } from '../kit/textures.js'
@@ -32,6 +32,11 @@ const SLOT_COLOR = '#455a64'
 const RAILS_LENGTH = 160
 const RAILS_WIDTH = 1.7
 const TRACK_PICTURE_SHAPE = 2048 / 163
+const FLOWER_COUNT = 20
+
+const flowerArea = { minX: -11, maxX: 11, minZ: -7, maxZ: 9 }
+const trackPlace = { minX: -80, maxX: 80, minZ: -1.6, maxZ: 1.8 }
+const shapesPlace = { minX: -5.2, maxX: 5.2, minZ: 1.8, maxZ: 10 }
 const LOOSE_SHAPE_SCALE = 1.15
 const LOOSE_SHAPE_SPACING = 2.05
 const LOOSE_ROW_SPACING = 2.7
@@ -65,7 +70,7 @@ export function startTrain(stage) {
   let wantedSlot = null
 
   paintSky(stage)
-  stage.root.add(buildGround(), buildRails())
+  stage.root.add(buildGround(), buildRails(), buildFlowers({ count: FLOWER_COUNT, area: flowerArea, keepClear: [trackPlace, shapesPlace] }))
   addBackdrop()
   runTrain()
 

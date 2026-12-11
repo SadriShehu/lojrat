@@ -45,12 +45,14 @@ The files are in `public/objects/`, one file for each object. The list of the ob
 
 The pictures with `white` in the name, the `balloon` and the `wagon` are white. The game gives them a colour.
 
+The flowers on the ground (`daisies`, `tulips` and `pinkFlowers`) stand up from the grass. Each game says where the flowers can grow, so that they do not cover the things that the child must tap.
+
 ### Textures
 
 The files are in `public/textures/`:
 
 - `grass.webp` covers the ground.
-- `hedge.webp` covers the walls and the hedges of the maze.
+- `hedge.webp` covers the round bushes that make the walls and the hedges of the maze.
 - `path.webp` covers the floor of the maze. The game gives it a colour.
 - `track.webp` is the railway track of the train game.
 

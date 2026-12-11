@@ -6,7 +6,7 @@ import { hop, wobble } from '../kit/motions.js'
 import { buildObject } from '../kit/objects.js'
 import { pickRandom, pickRandomExcept } from '../kit/parts.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
-import { buildCloud, buildGround, buildSun, buildTree, paintSky } from '../kit/scenery.js'
+import { buildCloud, buildFlowers, buildGround, buildSun, buildTree, paintSky } from '../kit/scenery.js'
 import { burstStars } from '../kit/stars.js'
 import { animalWords, highestGameLevel, praiseWords } from '../strings.js'
 
@@ -23,6 +23,7 @@ const LONGEST_WALK_SECONDS = 7
 const CLOUD_SPEED = 0.35
 const CLOUD_WRAP_DISTANCE = 24
 const BARN_HEIGHT = 4.6
+const FLOWER_COUNT = 18
 
 const levels = [
   { herdSize: 3, walkSpeed: 0.8 },
@@ -41,6 +42,8 @@ const landscapeField = {
   targetDepth: -0.4,
 }
 
+const flowerArea = { minX: -9, maxX: 9, minZ: -7, maxZ: 5 }
+
 const portraitField = {
   halfWidth: 2.5,
   farDepth: -4.6,
@@ -58,7 +61,7 @@ export function startFarm(stage) {
   let lastWantedAnimalId = null
 
   paintSky(stage)
-  stage.root.add(buildGround(), buildBarn())
+  stage.root.add(buildGround(), buildBarn(), buildFlowers({ count: FLOWER_COUNT, area: flowerArea }))
   stage.root.add(placed(buildTree(), -8.5, 0, -7.5), placed(buildTree(), 8.5, 0, -8))
   stage.root.add(placed(buildSun(), -9, 10, -18))
   stage.root.add(placed(clouds[0], 6, 9, -16), placed(clouds[1], -12, 11, -20))

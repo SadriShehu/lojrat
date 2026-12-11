@@ -6,7 +6,7 @@ import { hop, scaleTo, easeInQuad } from '../kit/motions.js'
 import { buildObject, objectPictureAddress } from '../kit/objects.js'
 import { sphere, pickRandom, pickRandomExcept, shuffled } from '../kit/parts.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
-import { buildGround, paintSky } from '../kit/scenery.js'
+import { buildFlowers, buildGround, paintSky } from '../kit/scenery.js'
 import { burstStars } from '../kit/stars.js'
 import { createTilingTexture, texturedPart, tiledBox } from '../kit/textures.js'
 import { praiseWords } from '../strings.js'
@@ -25,9 +25,15 @@ const LONG_ROUTE_SHARE = 0.75
 
 const CELL_SIZE = 2
 const FLOOR_THICKNESS = 0.1
-const WALL_HEIGHT = 0.5
 const WALL_THICKNESS = 0.26
-const HEDGE_HEIGHT = 0.7
+const BUSHES_IN_WALL = 4
+const WALL_BUSH_RADIUS = 0.34
+const BUSHES_ACROSS_HEDGE = 3
+const HEDGE_BUSH_RADIUS = 0.46
+const BUSH_FLATNESS = 0.82
+const FLOWER_COUNT = 18
+const FLOWER_RING_WIDTH = 5
+const FLOWER_GAP = 1
 const ANIMAL_HEIGHT = 1.3
 const FOOD_SPAN = 1.2
 const ARROW_HIT_RADIUS = 1
@@ -45,10 +51,7 @@ const BOTTOM_BAND_SHARE = 0.03
 
 const FLOOR_COLORS = ['#fff3cf', '#f5e2ad']
 const GOAL_FLOOR_COLOR = '#ffd54f'
-const HEDGE_COLOR = '#ffffff'
-const WALL_COLOR = '#cfe6c8'
 const PATH_TILE_SIZE = 2
-const HEDGE_TILE_SIZE = 1.6
 const ARROW_SPAN = 1.25
 
 const levels = [
@@ -130,16 +133,17 @@ export function startMaze(stage) {
 
   function buildMazeScene() {
     const pathTexture = createTilingTexture('path')
-    const hedgeTexture = createTilingTexture('hedge')
+    const bushes = createBushMaker()
     mazeScene = new THREE.Group()
     for (let cell = 0; cell < maze.columns * maze.rows; cell++) {
       const position = cellPosition(cell)
       if (maze.links[cell].length === 0) {
-        mazeScene.add(buildHedge(position, hedgeTexture))
+        mazeScene.add(buildHedge(position, bushes))
         continue
       }
-      mazeScene.add(buildFloorTile(cell, position, pathTexture), ...buildWallsAround(cell, position, hedgeTexture))
+      mazeScene.add(buildFloorTile(cell, position, pathTexture), ...buildWallsAround(cell, position, bushes))
     }
+    mazeScene.add(buildFlowersAround())
     animal = buildWalker(pair.animalId)
     animal.position.copy(cellPosition(maze.start))
     animal.rotation.y = headingBetween(cellPosition(maze.start), cellPosition(maze.links[maze.start][0]))
@@ -157,20 +161,35 @@ export function startMaze(stage) {
     })
   }
 
-  function buildWallsAround(cell, position, hedgeTexture) {
+  function buildWallsAround(cell, position, bushes) {
     return sidesOf(cell, maze.columns, maze.rows)
       .filter(({ neighbor }) => needsWall(cell, neighbor))
       .map(({ columnStep, rowStep }) => {
-        const length = CELL_SIZE + WALL_THICKNESS
-        const size = columnStep === 0 ? [length, WALL_HEIGHT, WALL_THICKNESS] : [WALL_THICKNESS, WALL_HEIGHT, length]
-        return texturedPart(tiledBox(...size, HEDGE_TILE_SIZE), hedgeTexture, WALL_COLOR, {
-          position: [
-            position.x + (columnStep * CELL_SIZE) / 2,
-            WALL_HEIGHT / 2,
-            position.z + (rowStep * CELL_SIZE) / 2,
-          ],
-        })
+        const wall = new THREE.Group()
+        const spacing = (CELL_SIZE + WALL_THICKNESS) / BUSHES_IN_WALL
+        for (let index = 0; index < BUSHES_IN_WALL; index++) {
+          const along = (index - (BUSHES_IN_WALL - 1) / 2) * spacing
+          const radius = WALL_BUSH_RADIUS * (index % 2 === 0 ? 1 : 0.88)
+          wall.add(bushes.build(radius, rowStep === 0 ? 0 : along, rowStep === 0 ? along : 0))
+        }
+        wall.position.set(position.x + (columnStep * CELL_SIZE) / 2, 0, position.z + (rowStep * CELL_SIZE) / 2)
+        return wall
       })
+  }
+
+  function buildFlowersAround() {
+    const halfWidth = (maze.columns * CELL_SIZE) / 2 + FLOWER_GAP
+    const halfDepth = (maze.rows * CELL_SIZE) / 2 + FLOWER_GAP
+    return buildFlowers({
+      count: FLOWER_COUNT,
+      area: {
+        minX: -halfWidth - FLOWER_RING_WIDTH,
+        maxX: halfWidth + FLOWER_RING_WIDTH,
+        minZ: -halfDepth - FLOWER_RING_WIDTH,
+        maxZ: halfDepth + FLOWER_RING_WIDTH,
+      },
+      keepClear: [{ minX: -halfWidth, maxX: halfWidth, minZ: -halfDepth, maxZ: halfDepth }],
+    })
   }
 
   function needsWall(cell, neighbor) {
@@ -437,14 +456,37 @@ function buildWalker(animalId) {
   return walker
 }
 
-function buildHedge(position, hedgeTexture) {
+function createBushMaker() {
+  const leaves = createTilingTexture('hedge')
+  const geometry = sphere(1)
+  const material = new THREE.MeshStandardMaterial({ map: leaves, roughness: 0.9 })
+  leaves.repeat.set(2, 1)
+  return {
+    build(radius, x, z) {
+      const bush = new THREE.Mesh(geometry, material)
+      bush.scale.set(radius, radius * BUSH_FLATNESS, radius)
+      bush.position.set(x, radius * BUSH_FLATNESS * 0.75, z)
+      bush.rotation.y = x * 1.7 + z * 2.3
+      return bush
+    },
+  }
+}
+
+function buildHedge(position, bushes) {
   const hedge = new THREE.Group()
-  hedge.add(
-    texturedPart(tiledBox(CELL_SIZE, HEDGE_HEIGHT, CELL_SIZE, HEDGE_TILE_SIZE), hedgeTexture, HEDGE_COLOR, {
-      position: [0, HEDGE_HEIGHT / 2, 0],
-    }),
-    texturedPart(sphere(0.6), hedgeTexture, HEDGE_COLOR, { position: [0, HEDGE_HEIGHT, 0], scale: [1.2, 0.5, 1.2] }),
-  )
+  const spacing = CELL_SIZE / BUSHES_ACROSS_HEDGE
+  for (let row = 0; row < BUSHES_ACROSS_HEDGE; row++) {
+    for (let column = 0; column < BUSHES_ACROSS_HEDGE; column++) {
+      const isCentre = row === 1 && column === 1
+      hedge.add(
+        bushes.build(
+          HEDGE_BUSH_RADIUS * (isCentre ? 1.35 : 1),
+          (column - (BUSHES_ACROSS_HEDGE - 1) / 2) * spacing,
+          (row - (BUSHES_ACROSS_HEDGE - 1) / 2) * spacing,
+        ),
+      )
+    }
+  }
   hedge.position.set(position.x, 0, position.z)
   return hedge
 }
