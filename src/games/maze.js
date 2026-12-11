@@ -26,7 +26,7 @@ const FLOOR_THICKNESS = 0.1
 const WALL_HEIGHT = 0.5
 const WALL_THICKNESS = 0.26
 const HEDGE_HEIGHT = 0.7
-const ANIMAL_FOOTPRINT = 1.7
+const ANIMAL_HEIGHT = 1.3
 const FOOD_SCALE = 1.2
 const ARROW_HIT_RADIUS = 1
 const ARROW_HEIGHT = 0.25
@@ -436,8 +436,7 @@ function planMaze(level, isPortrait) {
 
 function buildWalker(animalId) {
   const walker = buildAnimal(animalId)
-  const size = new THREE.Box3().setFromObject(walker).getSize(new THREE.Vector3())
-  walker.userData.walkingScale = ANIMAL_FOOTPRINT / Math.max(size.x, size.z)
+  walker.userData.walkingScale = ANIMAL_HEIGHT / walker.userData.height
   walker.scale.setScalar(0.001)
   return walker
 }

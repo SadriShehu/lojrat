@@ -21,6 +21,24 @@ Eight small games in Albanian for a child of 3 years. The games use three.js.
 - The points and the level start again each time the child opens a game.
 - The shared code is in `src/kit/progress.js`.
 
+## Animal pictures
+
+The animals are pictures, not three.js models. The files are in `public/animals/`. Each animal has three files:
+
+- `<animal>-side.webp` shows the animal from the side. The animal looks to the right.
+- `<animal>-front.webp` shows the animal from the front.
+- `<animal>-back.webp` shows the animal from the back.
+
+The game shows the picture that agrees with the direction of the animal. For an animal that goes to the left, the game turns the side picture.
+
+To change a picture or to add an animal:
+
+- Make each file 512 pixels tall, with a transparent background.
+- Make the animal 488 pixels tall and put a clear margin of 12 pixels on all sides. The feet are then at the same height in all pictures.
+- Add a new animal to `animalDesigns` in `src/kit/animals.js`. The `height` gives the size of the animal in the games.
+
+Note: the pictures were made with an AI image model (Nano Banana 3, through Higgsfield).
+
 ## Sounds
 
 The animal sounds and the train sounds are real recordings from Wikimedia Commons. The files are in `public/sounds/`.

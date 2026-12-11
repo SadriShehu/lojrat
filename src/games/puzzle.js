@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { animalIds, loadAnimalPicture } from '../kit/animals.js'
 import { playSound, say } from '../kit/audio.js'
 import { showCaption } from '../kit/caption.js'
 import { easeInQuad, easeOutCubic, hop, scaleTo, wobble } from '../kit/motions.js'
@@ -16,6 +17,7 @@ const TILE_BODY_SIZE = 0.98
 const TILE_FACE_SIZE = 0.93
 const TILE_DEPTH = 0.1
 const EMOJI_FILL = 0.92
+const ANIMAL_FILL = 0.86
 const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif'
 const DOT_COLORS = ['#ffffff', '#ff8fc7', '#7fe0ff', '#ffd93b', '#9be28a', '#ffb066']
 const DOTS_PER_TILE = 2
@@ -451,9 +453,16 @@ function drawPicture(figure, columns, rows) {
   const context = canvas.getContext('2d')
   paintBackdrop(context, canvas, figure.backgroundColor)
   paintDots(context, columns, rows)
-  paintEmoji(context, canvas, figure.emoji)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
+  if (!animalIds.includes(figure.id)) {
+    paintEmoji(context, canvas, figure.emoji)
+    return texture
+  }
+  loadAnimalPicture(figure.id).then((image) => {
+    paintAnimal(context, canvas, image)
+    texture.needsUpdate = true
+  })
   return texture
 }
 
@@ -487,6 +496,13 @@ function paintDots(context, columns, rows) {
     }
   }
   context.globalAlpha = 1
+}
+
+function paintAnimal(context, canvas, image) {
+  const widthShare = image.naturalWidth / image.naturalHeight
+  const height = Math.min(canvas.height, canvas.width / widthShare) * ANIMAL_FILL
+  const width = height * widthShare
+  context.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height)
 }
 
 function paintEmoji(context, canvas, emoji) {
