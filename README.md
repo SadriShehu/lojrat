@@ -80,11 +80,15 @@ Note: the pictures were made with an AI image model (Nano Banana 3, through Higg
 
 ## Sounds
 
-The animal sounds and the train sounds are real recordings from Wikimedia Commons. The files are in `public/sounds/`.
+The files are in `public/sounds/`.
 
-Note: 6 of the 14 recordings have a CC BY or CC BY-SA licence. These licences require credit to the author. The credits are in `public/sounds/CREDITS.md`. Keep that file with the site.
+The 16 animal sounds are made with the ElevenLabs sound effects model. They are not recordings of real animals. Each animal has one short, friendly sound.
 
-The other sounds (pop, chime, hop, and the goat, rabbit, mouse and chick) are made by code.
+The two train sounds are real recordings from Wikimedia Commons. Both are in the public domain.
+
+The file `public/sounds/CREDITS.md` lists every sound and its source.
+
+The other sounds (pop, chime, hop) are made by code. Each animal also has a sound made by code. The game plays it only when the MP3 file does not load.
 
 ## Run
 
