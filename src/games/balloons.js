@@ -6,7 +6,7 @@ import { brightColorIds, brightColors } from '../kit/palette.js'
 import { buildObject } from '../kit/objects.js'
 import { pickRandomExcept } from '../kit/parts.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
-import { buildCloud, paintSky } from '../kit/scenery.js'
+import { buildCloud, paintBackdrop, paintSky } from '../kit/scenery.js'
 import { burstStars } from '../kit/stars.js'
 import { colorWords, highestGameLevel, praiseWords } from '../strings.js'
 
@@ -17,6 +17,8 @@ const WANTED_COLOR_CHANCE = 0.4
 const SIDE_MARGIN = 1.1
 const OFFSCREEN_MARGIN = 2
 const BALLOON_HEIGHT = 2.7
+const FARTHEST_BALLOON_DEPTH = -4
+const NEAREST_BALLOON_DEPTH = 0.8
 
 const levels = [
   { colorCount: 3, slowestRise: 1.0, fastestRise: 1.3, secondsBetweenBalloons: 0.95 },
@@ -36,6 +38,7 @@ export function startBalloons(stage) {
   let lastSpawnX = 0
 
   paintSky(stage)
+  paintBackdrop(stage, 'sky')
   stage.fitView({
     target: new THREE.Vector3(0, 0, 0),
     direction: new THREE.Vector3(0, 0, 1),
@@ -55,12 +58,17 @@ export function startBalloons(stage) {
       const flight = balloon.userData
       balloon.position.y += flight.riseSpeed * deltaSeconds
       balloon.position.x = flight.laneX + Math.sin(elapsedSeconds * 1.2 + flight.swayPhase) * 0.3
-      if (balloon.position.y > stage.visibleSize.height / 2 + OFFSCREEN_MARGIN) removeBalloon(balloon)
+      if (balloon.position.y > edgeHeight(balloon.position.z)) removeBalloon(balloon)
     }
   })
 
   function currentLevel() {
     return levels[progress.level - 1]
+  }
+
+  function edgeHeight(depth) {
+    const viewerDistance = stage.camera.position.z
+    return (stage.visibleSize.height / 2 + OFFSCREEN_MARGIN) * ((viewerDistance - depth) / viewerDistance)
   }
 
   function levelColorIds() {
@@ -113,7 +121,8 @@ export function startBalloons(stage) {
         Math.random() * (currentLevel().fastestRise - currentLevel().slowestRise),
       swayPhase: Math.random() * Math.PI * 2,
     }
-    balloon.position.set(balloon.userData.laneX, -stage.visibleSize.height / 2 - OFFSCREEN_MARGIN, 0)
+    const depth = FARTHEST_BALLOON_DEPTH + Math.random() * (NEAREST_BALLOON_DEPTH - FARTHEST_BALLOON_DEPTH)
+    balloon.position.set(balloon.userData.laneX, -edgeHeight(depth), depth)
     balloons.add(balloon)
     stage.root.add(balloon)
     stage.makeTappable(balloon, handleBalloonTap, { radius: 1.05 })

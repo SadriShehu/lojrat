@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { animalIds, animalPictureAddress, buildAnimal } from '../kit/animals.js'
 import { playSound, say } from '../kit/audio.js'
 import { showCaption } from '../kit/caption.js'
@@ -8,7 +9,8 @@ import { sphere, pickRandom, pickRandomExcept, shuffled } from '../kit/parts.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
 import { buildGround, buildMeadowPlants, paintSky } from '../kit/scenery.js'
 import { burstStars } from '../kit/stars.js'
-import { createTilingTexture, texturedPart, tiledBox } from '../kit/textures.js'
+import { createShadeMaker } from '../kit/shade.js'
+import { createTilingTexture, drapeTexture, texturedPart, tiledBox } from '../kit/textures.js'
 import { praiseWords } from '../strings.js'
 import {
   leadText,
@@ -25,26 +27,35 @@ const LONG_ROUTE_SHARE = 0.75
 
 const CELL_SIZE = 2
 const FLOOR_THICKNESS = 0.1
-const WALL_THICKNESS = 0.26
-const BUSHES_IN_WALL = 4
-const WALL_BUSH_RADIUS = 0.34
-const BUSHES_ACROSS_HEDGE = 3
-const HEDGE_BUSH_RADIUS = 0.46
-const BUSH_FLATNESS = 0.82
+const HEDGE_THICKNESS = 0.46
+const HEDGE_HEIGHT = 0.6
+const HEDGE_ROUNDING = 0.21
+const HEDGE_SINK = 0.24
+const HEDGE_END_GAP = 0.12
+const HEDGE_TILE_SIZE = 1.9
+const HEDGE_TINT = '#d9efcf'
+const POST_RADIUS = 0.37
+const POST_TOP = 0.84
+const BLOCK_GAP = 0.08
+const BLOCK_HEIGHT = 0.78
+const BLOCK_ROUNDING = 0.34
+const BLOCK_FLOWER_HEIGHT = 0.75
+const BLOCK_FLOWER_IDS = ['daisies', 'tulips', 'pinkFlowers']
+const SHADE_SPREAD = 0.36
+const SHADE_SHIFT = { x: -0.07, z: -0.1 }
 const FLOWER_COUNT = 18
 const FLOWER_RING_WIDTH = 5
 const FLOWER_GAP = 1
 const ANIMAL_HEIGHT = 1.3
-const FOOD_SPAN = 1.2
+const FOOD_SPAN = 1
 const ARROW_HIT_RADIUS = 1
 const ARROW_HEIGHT = 0.25
 const STEP_SECONDS = 0.26
 const STEP_HOP_HEIGHT = 0.16
 
-const VIEW_DIRECTION = new THREE.Vector3(0, 1, 0.4)
-const VIEW_DEPTH_SQUASH = 1 / VIEW_DIRECTION.length()
-const VIEW_SIDE_MARGIN = 1.2
-const VIEW_DEPTH_MARGIN = 1.4
+const VIEW_DIRECTION = new THREE.Vector3(0, 1, 0.9)
+const VIEW_SIDE_SHARE = 0.02
+const VIEW_EDGE_REACH = 0.45
 const PORTRAIT_TOP_BAND_PIXELS = 165
 const LANDSCAPE_TOP_BAND_PIXELS = 100
 const BOTTOM_BAND_SHARE = 0.03
@@ -91,16 +102,22 @@ export function startMaze(stage) {
   function frameMaze() {
     if (!maze) return
     const topBandPixels = stage.isPortrait() ? PORTRAIT_TOP_BAND_PIXELS : LANDSCAPE_TOP_BAND_PIXELS
-    const topBandShare = topBandPixels / Math.max(stage.canvas.clientHeight, 1)
-    const mazeHeightOnScreen = maze.rows * CELL_SIZE * VIEW_DEPTH_SQUASH + VIEW_DEPTH_MARGIN
-    stage.fitView({
-      target: new THREE.Vector3(),
-      direction: VIEW_DIRECTION,
-      width: maze.columns * CELL_SIZE + VIEW_SIDE_MARGIN,
-      height: mazeHeightOnScreen / (1 - topBandShare - BOTTOM_BAND_SHARE),
+    stage.frameAround(mazeOutline(), VIEW_DIRECTION, {
+      top: topBandPixels / Math.max(stage.canvas.clientHeight, 1),
+      bottom: BOTTOM_BAND_SHARE,
+      side: VIEW_SIDE_SHARE,
     })
-    const shiftOnScreen = (stage.visibleSize.height * (topBandShare - BOTTOM_BAND_SHARE)) / 2
-    stage.fitView({ target: new THREE.Vector3(0, 0, -shiftOnScreen / VIEW_DEPTH_SQUASH) })
+  }
+
+  function mazeOutline() {
+    const halfWidth = (maze.columns * CELL_SIZE) / 2 + VIEW_EDGE_REACH
+    const halfDepth = (maze.rows * CELL_SIZE) / 2 + VIEW_EDGE_REACH
+    const corners = [-1, 1].flatMap((side) => [-1, 1].map((end) => [side * halfWidth, end * halfDepth]))
+    return [
+      ...corners.map(([x, z]) => new THREE.Vector3(x, 0, z)),
+      ...corners.map(([x, z]) => new THREE.Vector3(x, POST_TOP, z)),
+      ...corners.map(([x, z]) => new THREE.Vector3(x - Math.sign(x) * CELL_SIZE * 0.5, ANIMAL_HEIGHT, z - Math.sign(z) * CELL_SIZE * 0.5)),
+    ]
   }
 
   function cellPosition(cell) {
@@ -133,16 +150,17 @@ export function startMaze(stage) {
 
   function buildMazeScene() {
     const pathTexture = createTilingTexture('path')
-    const bushes = createBushMaker()
+    const hedges = createHedgeMaker()
     mazeScene = new THREE.Group()
     for (let cell = 0; cell < maze.columns * maze.rows; cell++) {
       const position = cellPosition(cell)
       if (maze.links[cell].length === 0) {
-        mazeScene.add(buildHedge(position, bushes))
+        mazeScene.add(hedges.buildBlock(position.x, position.z, BLOCK_FLOWER_IDS[cell % BLOCK_FLOWER_IDS.length]))
         continue
       }
-      mazeScene.add(buildFloorTile(cell, position, pathTexture), ...buildWallsAround(cell, position, bushes))
+      mazeScene.add(buildFloorTile(cell, position, pathTexture), ...buildWallsAround(cell, position, hedges))
     }
+    mazeScene.add(...hedges.buildPosts())
     mazeScene.add(buildFlowersAround())
     animal = buildWalker(pair.animalId)
     animal.position.copy(cellPosition(maze.start))
@@ -161,20 +179,16 @@ export function startMaze(stage) {
     })
   }
 
-  function buildWallsAround(cell, position, bushes) {
+  function buildWallsAround(cell, position, hedges) {
     return sidesOf(cell, maze.columns, maze.rows)
       .filter(({ neighbor }) => needsWall(cell, neighbor))
-      .map(({ columnStep, rowStep }) => {
-        const wall = new THREE.Group()
-        const spacing = (CELL_SIZE + WALL_THICKNESS) / BUSHES_IN_WALL
-        for (let index = 0; index < BUSHES_IN_WALL; index++) {
-          const along = (index - (BUSHES_IN_WALL - 1) / 2) * spacing
-          const radius = WALL_BUSH_RADIUS * (index % 2 === 0 ? 1 : 0.88)
-          wall.add(bushes.build(radius, rowStep === 0 ? 0 : along, rowStep === 0 ? along : 0))
-        }
-        wall.position.set(position.x + (columnStep * CELL_SIZE) / 2, 0, position.z + (rowStep * CELL_SIZE) / 2)
-        return wall
-      })
+      .map(({ columnStep, rowStep }) =>
+        hedges.buildWall(
+          position.x + (columnStep * CELL_SIZE) / 2,
+          position.z + (rowStep * CELL_SIZE) / 2,
+          columnStep === 0,
+        ),
+      )
   }
 
   function buildFlowersAround() {
@@ -456,39 +470,75 @@ function buildWalker(animalId) {
   return walker
 }
 
-function createBushMaker() {
+function createHedgeMaker() {
   const leaves = createTilingTexture('hedge')
-  const geometry = sphere(1)
-  const material = new THREE.MeshStandardMaterial({ map: leaves, roughness: 0.9 })
-  leaves.repeat.set(2, 1)
+  const material = new THREE.MeshStandardMaterial({ map: leaves, color: HEDGE_TINT, roughness: 0.85 })
+  const buildShade = createShadeMaker()
+  const postPlaces = new Map()
+
+  function buildLeafyPart(geometry, x, y, z) {
+    const leafyPart = new THREE.Mesh(drapeTexture(geometry, HEDGE_TILE_SIZE, x, z), material)
+    leafyPart.position.set(x, y, z)
+    return leafyPart
+  }
+
+  function buildShadeUnder(width, depth, x, z) {
+    return buildShade(
+      width + SHADE_SPREAD * 2,
+      depth + SHADE_SPREAD * 2,
+      x + SHADE_SHIFT.x,
+      FLOOR_THICKNESS,
+      z + SHADE_SHIFT.z,
+    )
+  }
+
+  function rememberPost(x, z) {
+    postPlaces.set(`${Math.round(x * 2)},${Math.round(z * 2)}`, { x, z })
+  }
+
   return {
-    build(radius, x, z) {
-      const bush = new THREE.Mesh(geometry, material)
-      bush.scale.set(radius, radius * BUSH_FLATNESS, radius)
-      bush.position.set(x, radius * BUSH_FLATNESS * 0.75, z)
-      bush.rotation.y = x * 1.7 + z * 2.3
-      return bush
+    buildWall(x, z, runsAcross) {
+      const length = CELL_SIZE - HEDGE_END_GAP
+      const width = runsAcross ? length : HEDGE_THICKNESS
+      const depth = runsAcross ? HEDGE_THICKNESS : length
+      const fullHeight = HEDGE_HEIGHT + HEDGE_SINK
+      const wall = new THREE.Group()
+      wall.add(
+        buildLeafyPart(
+          new RoundedBoxGeometry(width, fullHeight, depth, 5, HEDGE_ROUNDING),
+          x,
+          HEDGE_HEIGHT - fullHeight / 2,
+          z,
+        ),
+        buildShadeUnder(width, depth, x, z),
+      )
+      const reach = CELL_SIZE / 2
+      rememberPost(runsAcross ? x - reach : x, runsAcross ? z : z - reach)
+      rememberPost(runsAcross ? x + reach : x, runsAcross ? z : z + reach)
+      return wall
+    },
+    buildPosts() {
+      return [...postPlaces.values()].map(({ x, z }) => buildLeafyPart(sphere(POST_RADIUS), x, POST_TOP - POST_RADIUS, z))
+    },
+    buildBlock(x, z, flowerId) {
+      const side = CELL_SIZE - BLOCK_GAP
+      const fullHeight = BLOCK_HEIGHT + HEDGE_SINK
+      const flowers = buildObject(flowerId, { height: BLOCK_FLOWER_HEIGHT })
+      flowers.position.set(x, BLOCK_HEIGHT - 0.06, z)
+      const block = new THREE.Group()
+      block.add(
+        buildLeafyPart(
+          new RoundedBoxGeometry(side, fullHeight, side, 6, BLOCK_ROUNDING),
+          x,
+          BLOCK_HEIGHT - fullHeight / 2,
+          z,
+        ),
+        buildShadeUnder(side, side, x, z),
+        flowers,
+      )
+      return block
     },
   }
-}
-
-function buildHedge(position, bushes) {
-  const hedge = new THREE.Group()
-  const spacing = CELL_SIZE / BUSHES_ACROSS_HEDGE
-  for (let row = 0; row < BUSHES_ACROSS_HEDGE; row++) {
-    for (let column = 0; column < BUSHES_ACROSS_HEDGE; column++) {
-      const isCentre = row === 1 && column === 1
-      hedge.add(
-        bushes.build(
-          HEDGE_BUSH_RADIUS * (isCentre ? 1.35 : 1),
-          (column - (BUSHES_ACROSS_HEDGE - 1) / 2) * spacing,
-          (row - (BUSHES_ACROSS_HEDGE - 1) / 2) * spacing,
-        ),
-      )
-    }
-  }
-  hedge.position.set(position.x, 0, position.z)
-  return hedge
 }
 
 function buildArrow() {

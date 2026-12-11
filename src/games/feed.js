@@ -4,6 +4,7 @@ import { playSound, say } from '../kit/audio.js'
 import { showCaption } from '../kit/caption.js'
 import { flyTo, hop, scaleTo, wobble, easeInQuad } from '../kit/motions.js'
 import { buildObject, objectPictureAddress } from '../kit/objects.js'
+import { shadeUnder } from '../kit/shade.js'
 import { pickRandom, pickRandomExcept, shuffled } from '../kit/parts.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
 import { buildCloud, buildMeadowPlants, buildGround, buildTree, paintSky } from '../kit/scenery.js'
@@ -18,6 +19,7 @@ const FOOD_ROW_SPACING = 1.9
 const LONGEST_FOOD_ROW = 5
 const NUMBER_COLOR = '#e53935'
 const FLOWER_COUNT = 16
+const FOOD_SHADE = { width: 1, depth: 0.6 }
 
 const flowerArea = { minX: -8, maxX: 8, minZ: -6, maxZ: 8 }
 const feedingPlace = { minX: -4.4, maxX: 4.4, minZ: -1.5, maxZ: 9 }
@@ -109,7 +111,7 @@ export function startFeed(stage) {
     askForWantedFood()
 
     const foods = servedFoodIds.map((foodId, index) => {
-      const food = foodBuilders[foodId]()
+      const food = shadeUnder(foodBuilders[foodId](), FOOD_SHADE.width, FOOD_SHADE.depth)
       food.userData.foodId = foodId
       food.position.copy(foodPosition(index, servedFoodIds.length))
       food.scale.setScalar(0.001)
@@ -139,6 +141,7 @@ export function startFeed(stage) {
       launchedCount += 1
       const servingNumber = launchedCount
       stage.removeTappable(food)
+      food.userData.shade.visible = false
       playSound('boing')
       await flyTo(stage, food, mouthPositionOf(animal), { arcHeight: 1.2 })
       stage.discard(food)

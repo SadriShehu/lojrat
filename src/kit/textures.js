@@ -37,3 +37,18 @@ export function tiledBox(width, height, depth, tileSize) {
   })
   return geometry
 }
+
+export function drapeTexture(geometry, tileSize, offsetX = 0, offsetZ = 0) {
+  geometry.computeBoundingBox()
+  const top = geometry.boundingBox.max.y
+  const { position, normal, uv } = geometry.attributes
+  for (let index = 0; index < position.count; index++) {
+    const drop = top - position.getY(index)
+    uv.setXY(
+      index,
+      (offsetX + position.getX(index) + normal.getX(index) * drop) / tileSize,
+      (offsetZ + position.getZ(index) + normal.getZ(index) * drop) / tileSize,
+    )
+  }
+  return geometry
+}

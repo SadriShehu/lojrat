@@ -23,6 +23,12 @@ const LONGEST_WALK_SECONDS = 7
 const CLOUD_SPEED = 0.35
 const CLOUD_WRAP_DISTANCE = 24
 const BARN_HEIGHT = 4.6
+const VIEW_DIRECTION = new THREE.Vector3(0, 0.5, 1)
+const FIELD_EDGE = 1
+const TALLEST_ANIMAL = 2.8
+const PORTRAIT_TOP_BAND_PIXELS = 165
+const LANDSCAPE_TOP_BAND_PIXELS = 100
+const VIEW_BOTTOM_SHARE = 0.02
 const FLOWER_COUNT = 18
 
 const levels = [
@@ -38,8 +44,6 @@ const landscapeField = {
   halfWidth: 5,
   farDepth: -3.4,
   nearDepth: 3.2,
-  view: { width: 11.5, height: 9 },
-  targetDepth: -0.4,
 }
 
 const flowerArea = { minX: -9, maxX: 9, minZ: -7, maxZ: 5 }
@@ -48,8 +52,6 @@ const portraitField = {
   halfWidth: 2.5,
   farDepth: -4.6,
   nearDepth: 4.6,
-  view: { width: 6.8, height: 12 },
-  targetDepth: 1.2,
 }
 
 export function startFarm(stage) {
@@ -77,10 +79,15 @@ export function startFarm(stage) {
 
   function frameField() {
     field = stage.isPortrait() ? portraitField : landscapeField
-    stage.fitView({
-      target: new THREE.Vector3(0, 0.6, field.targetDepth),
-      direction: new THREE.Vector3(0, 0.85, 1),
-      ...field.view,
+    const reach = field.halfWidth + FIELD_EDGE
+    const corners = [-1, 1].flatMap((side) => [
+      new THREE.Vector3(side * reach, 0, field.nearDepth + FIELD_EDGE),
+      new THREE.Vector3(side * reach, TALLEST_ANIMAL, field.farDepth),
+    ])
+    const topBandPixels = stage.isPortrait() ? PORTRAIT_TOP_BAND_PIXELS : LANDSCAPE_TOP_BAND_PIXELS
+    stage.frameAround(corners, VIEW_DIRECTION, {
+      top: topBandPixels / Math.max(stage.canvas.clientHeight, 1),
+      bottom: VIEW_BOTTOM_SHARE,
     })
   }
 
@@ -275,7 +282,7 @@ export function startFarm(stage) {
     sendAway(walker)
 
     const newLevel = progress.takeLevelUp()
-    if (newLevel) await announceLevel(stage, newLevel, new THREE.Vector3(0, 2, field.targetDepth))
+    if (newLevel) await announceLevel(stage, newLevel, new THREE.Vector3(0, 2, 0))
     fillHerd()
     askForNextAnimal()
   }

@@ -4,10 +4,10 @@ import { playSound, say } from '../kit/audio.js'
 import { showCaption } from '../kit/caption.js'
 import { hop, scaleTo, wobble, easeInQuad } from '../kit/motions.js'
 import { buildObject, objectPictureAddress } from '../kit/objects.js'
-import { grassColor } from '../kit/palette.js'
-import { part, box, cylinder, pickRandom, shuffled } from '../kit/parts.js'
+import { part, cylinder, pickRandom, shuffled } from '../kit/parts.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
-import { buildCloud, paintSky } from '../kit/scenery.js'
+import { paintBackdrop, paintSky } from '../kit/scenery.js'
+import { createShadeMaker } from '../kit/shade.js'
 import { burstStars } from '../kit/stars.js'
 import { buildGlyphTile } from '../kit/tiles.js'
 import {
@@ -47,9 +47,11 @@ const SAMPLE_TILE_COLOR = '#ffffff'
 const SAMPLE_GLYPH_COLOR = '#33415c'
 const SAMPLE_TILE_SCALE = 1.15
 const SAMPLE_TILE_HEIGHT = 0.95
-const BACKDROP_DEPTH = -4
-const MEADOW_HEIGHT = 200
-const MEADOW_DROP_BELOW_FIGURE = MEADOW_HEIGHT / 2 - 0.7
+const ROOM_ZOOM = { wide: 1.15, tall: 1.2 }
+const ROOM_SHADE = { color: '#4a2a32', strength: 0.42 }
+const PEDESTAL_THICKNESS = 0.14
+const PEDESTAL_SHADE = { width: 3.8, depth: 3.6 }
+const TILE_SHADE = { width: 2.1, depth: 2.2, drop: 0.7 }
 
 const tileColors = ['#e53935', '#1e88e5', '#43a047', '#fb8c00', '#ec5fa4', '#8e5bd0']
 
@@ -94,8 +96,7 @@ export function startLetters(stage) {
   const pedestal = new THREE.Group()
   const board = new THREE.Group()
   const turntable = new THREE.Group()
-  const meadow = part(box(400, MEADOW_HEIGHT, 0.1), grassColor)
-  const clouds = [buildCloud(), buildCloud()]
+  const buildShade = createShadeMaker(ROOM_SHADE)
   const progress = createProgress({ highestLevel: levels.length, pointsPerLevel: POINTS_PER_LEVEL })
   let waitingFigures = []
   let lastFigure = null
@@ -103,8 +104,13 @@ export function startLetters(stage) {
   let tiles = []
 
   paintSky(stage)
-  pedestal.add(part(cylinder(1.25, 0.14), '#fff3c4', { position: [0, -0.07, 0] }), turntable)
-  stage.root.add(meadow, pedestal, board, ...clouds)
+  paintBackdrop(stage, 'room', ROOM_ZOOM)
+  pedestal.add(
+    buildShade(PEDESTAL_SHADE.width, PEDESTAL_SHADE.depth, 0, -PEDESTAL_THICKNESS, 0),
+    part(cylinder(1.25, PEDESTAL_THICKNESS), '#fff3c4', { position: [0, -PEDESTAL_THICKNESS / 2, 0] }),
+    turntable,
+  )
+  stage.root.add(pedestal, board)
   arrangeScene()
   stage.onResize(arrangeScene)
   stage.onFrame((_, elapsedSeconds) => {
@@ -121,9 +127,6 @@ export function startLetters(stage) {
     })
     pedestal.position.y = layout.figureBaseHeight
     pedestal.scale.setScalar(layout.figureScale)
-    meadow.position.set(0, layout.figureBaseHeight - MEADOW_DROP_BELOW_FIGURE, BACKDROP_DEPTH)
-    clouds[0].position.set(-stage.visibleSize.width * 0.36, stage.visibleSize.height * 0.2, BACKDROP_DEPTH)
-    clouds[1].position.set(stage.visibleSize.width * 0.38, stage.visibleSize.height * 0.3, BACKDROP_DEPTH)
     board.position.y = layout.boardHeight
     arrangeTiles(layout)
   }
@@ -167,6 +170,7 @@ export function startLetters(stage) {
 
     tiles = chooseTileLetters(figure.letter, tileCount, level.showsLookAlikes).map((letter, index) => {
       const tile = buildGlyphTile(letter, colors[index])
+      tile.add(buildShade(TILE_SHADE.width, TILE_SHADE.depth, 0, -TILE_SHADE.drop, 0))
       tile.scale.setScalar(HIDDEN_SCALE)
       board.add(tile)
       stage.makeTappable(tile, handleTileTap, { radius: TILE_HIT_RADIUS })

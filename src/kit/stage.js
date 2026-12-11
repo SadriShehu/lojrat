@@ -3,6 +3,8 @@ import { hideCaption } from './caption.js'
 
 const VERTICAL_FIELD_OF_VIEW = 40
 const HALF_VERTICAL_TANGENT = Math.tan(THREE.MathUtils.degToRad(VERTICAL_FIELD_OF_VIEW / 2))
+const FRAMING_PASSES = 6
+const SMALLEST_FRAMED_SIZE = 1
 
 export function createStage(canvas) {
   const scene = new THREE.Scene()
@@ -58,8 +60,29 @@ export function createStage(canvas) {
       .addScaledVector(view.direction.clone().normalize(), distance)
     camera.lookAt(view.target)
     camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
     visibleSize.height = 2 * distance * HALF_VERTICAL_TANGENT
     visibleSize.width = visibleSize.height * aspect
+  }
+
+  function frameAround(points, direction, { top = 0, bottom = 0, side = 0 } = {}) {
+    const target = points.reduce((sum, point) => sum.add(point), new THREE.Vector3()).divideScalar(points.length)
+    const sideways = new THREE.Vector3()
+    const upward = new THREE.Vector3()
+    let size = Math.max(...points.map((point) => point.distanceTo(target) * 2), SMALLEST_FRAMED_SIZE)
+    for (let pass = 0; pass < FRAMING_PASSES; pass++) {
+      fitView({ target: target.clone(), direction, width: size, height: size })
+      const seen = new THREE.Box3().setFromPoints(points.map((point) => point.clone().project(camera)))
+      const widthShare = (seen.max.x - seen.min.x) / 2 / (1 - side * 2)
+      const heightShare = (seen.max.y - seen.min.y) / 2 / (1 - top - bottom)
+      sideways.setFromMatrixColumn(camera.matrixWorld, 0)
+      upward.setFromMatrixColumn(camera.matrixWorld, 1)
+      target
+        .addScaledVector(sideways, ((seen.max.x + seen.min.x) / 2) * (visibleSize.width / 2))
+        .addScaledVector(upward, ((seen.max.y + seen.min.y) / 2 + top - bottom) * (visibleSize.height / 2))
+      size *= Math.max(widthShare, heightShare)
+    }
+    fitView({ target, direction, width: size, height: size })
   }
 
   function resize() {
@@ -169,6 +192,7 @@ export function createStage(canvas) {
     visibleSize,
     isPortrait,
     fitView,
+    frameAround,
     resize,
     makeTappable,
     removeTappable,

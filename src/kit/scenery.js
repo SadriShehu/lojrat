@@ -11,6 +11,8 @@ const TUFT_HEIGHT = 0.36
 const TUFT_SPACING = 0.75
 const TUFTS_FOR_EACH_FLOWER = 4
 const PLANT_PLACING_ATTEMPTS = 40
+const BACKDROP_FOLDER = './backdrops'
+const BACKDROP_SHAPES = ['wide', 'tall']
 const SKY_TOP_COLOR = '#63bdfb'
 const SKY_HORIZON_COLOR = '#d3f0ff'
 
@@ -20,6 +22,34 @@ const skyTexture = drawSkyTexture()
 
 export function paintSky(stage) {
   stage.scene.background = skyTexture
+}
+
+export function paintBackdrop(stage, backdropId, zoom = { wide: 1, tall: 1 }) {
+  const pictures = Object.fromEntries(
+    BACKDROP_SHAPES.map((shape) => {
+      const address = `${BACKDROP_FOLDER}/${backdropId}-${shape}.webp`
+      return [shape, { address, texture: createPictureTexture(address) }]
+    }),
+  )
+
+  function showFittingPicture() {
+    const shape = stage.isPortrait() ? 'tall' : 'wide'
+    const { address, texture } = pictures[shape]
+    const size = pictureSizeInPixels(address)
+    if (!size) return
+    const screenShape = stage.canvas.clientWidth / Math.max(stage.canvas.clientHeight, 1)
+    const pictureShape = size.width / size.height
+    const shownWidth = Math.min(1, screenShape / pictureShape) / zoom[shape]
+    const shownHeight = Math.min(1, pictureShape / screenShape) / zoom[shape]
+    texture.repeat.set(shownWidth, shownHeight)
+    texture.offset.set((1 - shownWidth) / 2, 0)
+    stage.scene.background = texture
+  }
+
+  Object.values(pictures).forEach(({ address }) => loadPicture(address).then(showFittingPicture))
+  stage.onResize(showFittingPicture)
+  stage.onDispose(() => Object.values(pictures).forEach(({ texture }) => texture.dispose()))
+  showFittingPicture()
 }
 
 export function buildGround() {

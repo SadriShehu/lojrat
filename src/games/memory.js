@@ -4,11 +4,12 @@ import { playSound, say } from '../kit/audio.js'
 import { showCaption } from '../kit/caption.js'
 import { hop, scaleTo, wobble, easeInQuad, easeOutCubic } from '../kit/motions.js'
 import { objectPictureAddress } from '../kit/objects.js'
-import { brightColors, grassColor } from '../kit/palette.js'
-import { part, sphere, pickRandomExcept, shuffled } from '../kit/parts.js'
+import { brightColors } from '../kit/palette.js'
+import { part, pickRandomExcept, shuffled } from '../kit/parts.js'
 import { createPictureTexture, loadPicture } from '../kit/pictures.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
-import { paintSky } from '../kit/scenery.js'
+import { paintBackdrop, paintSky } from '../kit/scenery.js'
+import { createShadeMaker } from '../kit/shade.js'
 import { createShapeGeometry } from '../kit/shapes.js'
 import { burstStars } from '../kit/stars.js'
 import { highestGameLevel, praiseWords } from '../strings.js'
@@ -31,7 +32,13 @@ const PORTRAIT_VIEW = { width: 6.6, height: 9 }
 const LANDSCAPE_TOP_RESERVE = 0.14
 const PORTRAIT_TOP_RESERVE = 0.19
 const EDGE_MARGIN = 0.2
-const HILL_DEPTH = -3
+const VIEW_DIRECTION = new THREE.Vector3(0, -0.7, 1)
+const VIEW_BOTTOM_SHARE = 0.03
+const VIEW_SIDE_SHARE = 0.02
+const HOP_ROOM = 0.3
+const RUG_SHADE = { color: '#3d1512', strength: 0.55, lying: false }
+const CARD_SHADE_SPREAD = 0.32
+const CARD_SHADE_SHIFT = { x: -0.05, y: -0.09 }
 
 const CARD_WIDTH = 1.6
 const CARD_HEIGHT = 1.7
@@ -68,7 +75,7 @@ const levels = [
 const cardBackColors = [brightColors.blue, brightColors.green, brightColors.pink, '#a35fd0']
 
 export function startMemory(stage) {
-  const hill = part(sphere(1), grassColor)
+  const buildShade = createShadeMaker(RUG_SHADE)
   const progress = createProgress({ highestLevel: levels.length, pointsPerLevel: POINTS_PER_LEVEL })
   let cards = []
   let firstCard = null
@@ -78,7 +85,7 @@ export function startMemory(stage) {
   let backColor = null
 
   paintSky(stage)
-  stage.root.add(hill)
+  paintBackdrop(stage, 'rug')
   stage.onResize(layoutBoard)
   layoutBoard()
   dealBoard()
@@ -105,8 +112,17 @@ export function startMemory(stage) {
       )
       holder.scale.setScalar(scale)
     })
-    hill.position.set(0, -height / 2, HILL_DEPTH)
-    hill.scale.set(width, height * 0.16, 0.1)
+    frameBoard({ columns, rows, scale, middle: (top + bottom) / 2 }, portrait ? PORTRAIT_TOP_RESERVE : LANDSCAPE_TOP_RESERVE)
+  }
+
+  function frameBoard({ columns, rows, scale, middle }, topShare) {
+    const halfWidth = (columns * (CARD_WIDTH + CARD_GAP) * scale) / 2
+    const halfHeight = (rows * (CARD_HEIGHT + CARD_GAP) * scale) / 2
+    const corners = [-1, 1].flatMap((side) => [
+      new THREE.Vector3(side * halfWidth, middle - halfHeight, 0),
+      new THREE.Vector3(side * halfWidth, middle + halfHeight + HOP_ROOM, 0),
+    ])
+    stage.frameAround(corners, VIEW_DIRECTION, { top: topShare, bottom: VIEW_BOTTOM_SHARE, side: VIEW_SIDE_SHARE })
   }
 
   function chooseAnimalIds(pairCount) {
@@ -117,12 +133,20 @@ export function startMemory(stage) {
   function addCard(animalId, faceUp) {
     const holder = new THREE.Group()
     const card = buildCard(animalId, backColor)
+    const shade = buildShade(
+      CARD_WIDTH + CARD_SHADE_SPREAD,
+      CARD_HEIGHT + CARD_SHADE_SPREAD,
+      CARD_SHADE_SHIFT.x,
+      CARD_SHADE_SHIFT.y,
+      -CARD_DEPTH,
+    )
     card.scale.setScalar(0.001)
+    shade.scale.setScalar(0.001)
     showSide(card, faceUp)
-    holder.add(card)
+    holder.add(shade, card)
     stage.root.add(holder)
     stage.makeTappable(card, handleCardTap)
-    return { holder, card }
+    return { holder, card, shade }
   }
 
   async function dealBoard() {
@@ -140,7 +164,7 @@ export function startMemory(stage) {
       showCaption({ icon: memoryLookIcon, text: memoryLookText })
       say(memoryLookVoiceKey)
     }
-    await Promise.all(cards.map(({ card }, index) => dealCard(card, index)))
+    await Promise.all(cards.map(({ card, shade }, index) => dealCard(card, shade, index)))
     if (looksFirst) {
       await stage.wait(level.lookSeconds)
       await Promise.all(cards.map(({ card }) => turnCard(card, false)))
@@ -150,9 +174,10 @@ export function startMemory(stage) {
     tapsAreLocked = false
   }
 
-  async function dealCard(card, index) {
+  async function dealCard(card, shade, index) {
     await stage.wait(index * DEAL_STEP_SECONDS)
     playSound('pop')
+    scaleTo(stage, shade, 1)
     await scaleTo(stage, card, 1)
   }
 
@@ -226,7 +251,9 @@ export function startMemory(stage) {
     burstStars(stage, new THREE.Vector3(0, 0, STARS_DEPTH), 18)
     cards.forEach(({ card }) => hop(stage, card, { height: 0.25 }))
     await stage.wait(PRAISE_SECONDS)
-    await Promise.all(cards.map(({ card }) => scaleTo(stage, card, 0, { duration: 0.25, ease: easeInQuad })))
+    await Promise.all(
+      cards.flatMap(({ card, shade }) => [card, shade].map((leaving) => scaleTo(stage, leaving, 0, { duration: 0.25, ease: easeInQuad }))),
+    )
     cards.forEach(({ holder }) => stage.discard(holder))
     cards = []
 
@@ -246,7 +273,8 @@ function chooseGrid(cardCount, availableWidth, availableHeight) {
       availableWidth / (columns * (CARD_WIDTH + CARD_GAP)),
       availableHeight / (rows * (CARD_HEIGHT + CARD_GAP)),
     )
-    if (scale > best.scale) best = { columns, rows, scale }
+    const isSquarer = Math.abs(columns - rows) < Math.abs(best.columns - best.rows)
+    if (scale > best.scale || (scale === best.scale && isSquarer)) best = { columns, rows, scale }
   }
   return best
 }

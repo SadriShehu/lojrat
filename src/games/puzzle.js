@@ -7,7 +7,8 @@ import { objectIds, objectPictureAddress } from '../kit/objects.js'
 import { part, box, pickRandom, shuffled } from '../kit/parts.js'
 import { loadPicture } from '../kit/pictures.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
-import { paintSky } from '../kit/scenery.js'
+import { paintBackdrop, paintSky } from '../kit/scenery.js'
+import { createShadeMaker } from '../kit/shade.js'
 import { burstStars } from '../kit/stars.js'
 import { figureCaption, puzzleFigures, puzzleStartIcon, puzzleStartText } from '../words/puzzleWords.js'
 
@@ -33,6 +34,12 @@ const SMALLEST_VIEW_WIDTH = 3.2
 const SMALLEST_VIEW_HEIGHT = 4
 const PORTRAIT_TOP_BAND_PIXELS = 152
 const LANDSCAPE_TOP_BAND_PIXELS = 104
+const VIEW_DIRECTION = new THREE.Vector3(0, -0.55, 1)
+const VIEW_BOTTOM_SHARE = 0.03
+const VIEW_SIDE_SHARE = 0.02
+const TABLE_SHADE = { color: '#4a3322', strength: 0.5, lying: false }
+const TABLE_SHADE_SPREAD = 0.5
+const TABLE_SHADE_SHIFT = { x: -0.06, y: -0.1 }
 
 const PLACED_HEIGHT = 0.06
 const LOOSE_HEIGHT = 0.2
@@ -66,6 +73,7 @@ export function startPuzzle(stage) {
   let drag = null
 
   paintSky(stage)
+  paintBackdrop(stage, 'table')
   for (const [eventName, listener] of Object.entries(pointerListeners)) {
     stage.canvas.addEventListener(eventName, listener)
   }
@@ -110,17 +118,17 @@ export function startPuzzle(stage) {
     const bandPixels = portrait ? PORTRAIT_TOP_BAND_PIXELS : LANDSCAPE_TOP_BAND_PIXELS
     const bandFraction = bandPixels / Math.max(stage.canvas.clientHeight, bandPixels * 2)
 
-    stage.fitView({
-      target: new THREE.Vector3(0, 0, 0),
-      direction: new THREE.Vector3(0, 0, 1),
-      width: Math.max(contentWidth + VIEW_MARGIN * 2, SMALLEST_VIEW_WIDTH),
-      height: Math.max(contentHeight + VIEW_MARGIN * 2, SMALLEST_VIEW_HEIGHT) / (1 - bandFraction),
-    })
+    const halfWidth = Math.max(contentWidth + VIEW_MARGIN * 2, SMALLEST_VIEW_WIDTH) / 2
+    const halfHeight = Math.max(contentHeight + VIEW_MARGIN * 2, SMALLEST_VIEW_HEIGHT) / 2
+    const corners = [-1, 1].flatMap((side) => [
+      new THREE.Vector3(side * halfWidth, -halfHeight, 0),
+      new THREE.Vector3(side * halfWidth, halfHeight, HELD_HEIGHT),
+    ])
+    stage.frameAround(corners, VIEW_DIRECTION, { top: bandFraction, bottom: VIEW_BOTTOM_SHARE, side: VIEW_SIDE_SHARE })
 
-    const centerY = (-stage.visibleSize.height * bandFraction) / 2
-    const trayCenter = new THREE.Vector3(0, centerY, 0)
-    round.stageCenter.set(0, centerY, 0)
-    round.boardCenter.set(0, centerY, 0)
+    const trayCenter = new THREE.Vector3()
+    round.stageCenter.set(0, 0, 0)
+    round.boardCenter.set(0, 0, 0)
     if (portrait) {
       round.boardCenter.y += (contentHeight - rows) / 2
       trayCenter.y -= (contentHeight - trayHeight) / 2
@@ -351,6 +359,7 @@ function buildRound(figure, { columns, rows, ghostOpacity }) {
   const ghost = flatPanel(columns, rows, { map: picture, opacity: ghostOpacity })
   const hintMarker = flatPanel(1, 1, { color: '#ffd93b', opacity: 0.5 })
   const trayPlate = flatPanel(columns * TRAY_PITCH + 0.2, rows * TRAY_PITCH + 0.2, { color: '#ffffff', opacity: 0.3 })
+  const buildShade = createShadeMaker(TABLE_SHADE)
   const slots = []
 
   for (let row = 0; row < rows; row++) {
@@ -387,8 +396,19 @@ function buildRound(figure, { columns, rows, ghostOpacity }) {
   ghost.position.z = -0.01
   hintMarker.visible = false
   trayPlate.position.z = -0.03
-  board.add(frame, ghost, ...buildGridLines(columns, rows), hintMarker)
+  board.add(buildShadeBehind(columns, rows), frame, ghost, ...buildGridLines(columns, rows), hintMarker)
+  trayPlate.add(buildShadeBehind(columns * TRAY_PITCH, rows * TRAY_PITCH))
   group.add(board, trayPlate)
+
+  function buildShadeBehind(width, height) {
+    return buildShade(
+      width + TABLE_SHADE_SPREAD * 2,
+      height + TABLE_SHADE_SPREAD * 2,
+      TABLE_SHADE_SHIFT.x,
+      TABLE_SHADE_SHIFT.y,
+      -0.05,
+    )
+  }
 
   return {
     columns,
@@ -453,7 +473,7 @@ function drawPicture(figure, columns, rows) {
   canvas.width = columns * TILE_PIXELS
   canvas.height = rows * TILE_PIXELS
   const context = canvas.getContext('2d')
-  paintBackdrop(context, canvas, figure.backgroundColor)
+  paintPictureGround(context, canvas, figure.backgroundColor)
   paintDots(context, columns, rows)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
@@ -475,7 +495,7 @@ function figurePictureAddress(figure) {
   return null
 }
 
-function paintBackdrop(context, canvas, backgroundColor) {
+function paintPictureGround(context, canvas, backgroundColor) {
   const shade = context.createLinearGradient(0, 0, 0, canvas.height)
   shade.addColorStop(0, 'rgba(255, 255, 255, 0.45)')
   shade.addColorStop(1, 'rgba(0, 0, 0, 0.12)')

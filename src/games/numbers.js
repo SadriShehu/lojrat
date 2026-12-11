@@ -4,9 +4,10 @@ import { playSound, say } from '../kit/audio.js'
 import { showCaption } from '../kit/caption.js'
 import { hop, scaleTo, wobble, easeInQuad } from '../kit/motions.js'
 import { buildObject, objectPictureAddress } from '../kit/objects.js'
-import { brightColors, grassColor } from '../kit/palette.js'
-import { part, sphere, pickRandom, pickRandomExcept, shuffled } from '../kit/parts.js'
-import { paintSky } from '../kit/scenery.js'
+import { brightColors } from '../kit/palette.js'
+import { pickRandom, pickRandomExcept, shuffled } from '../kit/parts.js'
+import { paintBackdrop, paintSky } from '../kit/scenery.js'
+import { shadeUnder } from '../kit/shade.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
 import { burstStars } from '../kit/stars.js'
 import { buildGlyphTile } from '../kit/tiles.js'
@@ -34,7 +35,10 @@ const TILE_GAP = 0.3
 const TILE_SIZE_BESIDE_OBJECTS = 1.8
 const TILE_SIZE_ALONE = 2.4
 const TILE_HIT_RADIUS = 0.8
-const HILL_DEPTH = -3
+const VIEW_DIRECTION = new THREE.Vector3(0, 0.16, 1)
+const ROOM_ZOOM = { wide: 1.15, tall: 1.2 }
+const OBJECT_SHADE = { width: 0.85, depth: 0.9 }
+const TILE_SHADE = { width: 2.1, depth: 2.2 }
 
 const COUNT_STEP_SECONDS = 0.95
 const PRAISE_SECONDS = 1.6
@@ -59,7 +63,6 @@ const countableBuilders = {
 const countableIds = Object.keys(countableBuilders)
 
 export function startNumbers(stage) {
-  const hill = part(sphere(1), grassColor)
   const progress = createProgress({ highestLevel: levels.length, pointsPerLevel: POINTS_PER_LEVEL })
   let roundsPlayed = 0
   let previousNumber = null
@@ -68,7 +71,7 @@ export function startNumbers(stage) {
   let numberTiles = []
 
   paintSky(stage)
-  stage.root.add(hill)
+  paintBackdrop(stage, 'playroom', ROOM_ZOOM)
   stage.onResize(layoutRound)
   layoutRound()
   playRound()
@@ -77,7 +80,7 @@ export function startNumbers(stage) {
     const portrait = stage.isPortrait()
     stage.fitView({
       target: new THREE.Vector3(0, 0, 0),
-      direction: new THREE.Vector3(0, 0, 1),
+      direction: VIEW_DIRECTION,
       ...(portrait ? PORTRAIT_VIEW : LANDSCAPE_VIEW),
     })
     const { width, height } = stage.visibleSize
@@ -117,8 +120,6 @@ export function startNumbers(stage) {
       firstRowY: contentTop - objectsHeight - gapAboveTiles - tilePitch / 2,
       scale: tileSize / TILE_MODEL_SIZE,
     })
-    hill.position.set(0, -height / 2, HILL_DEPTH)
-    hill.scale.set(width, height * 0.16, 0.1)
   }
 
   function chooseNumber() {
@@ -140,13 +141,14 @@ export function startNumbers(stage) {
   function addCountedObjects(countableId, objectCount) {
     const buildCountable = countableBuilders[countableId]
     const color = pickRandom(tileColors)
-    countedObjects = Array.from({ length: objectCount }, () => addActor(fitIntoUnitCell(buildCountable(color))))
+    countedObjects = Array.from({ length: objectCount }, () => addActor(standOnFloor(buildCountable(color))))
   }
 
   function addNumberTiles(tileNumbers, handleTileTap) {
     const colors = shuffled(tileColors)
     numberTiles = tileNumbers.map((number, index) => {
-      const tile = buildGlyphTile(String(number), colors[index])
+      const tile = shadeUnder(buildGlyphTile(String(number), colors[index]), TILE_SHADE.width, TILE_SHADE.depth)
+      tile.userData.shade.position.y -= TILE_MODEL_SIZE / 2
       tile.userData.number = number
       stage.makeTappable(tile, handleTileTap, { radius: TILE_HIT_RADIUS })
       return addActor(tile)
@@ -263,6 +265,14 @@ function placeInGrid(items, { columns, pitch, firstRowY, scale }) {
     holder.position.set((column - (rowLength - 1) / 2) * pitch, firstRowY - row * pitch, 0)
     holder.scale.setScalar(scale)
   })
+}
+
+function standOnFloor(model) {
+  const actor = fitIntoUnitCell(model)
+  if (model.userData.shade) return actor
+  shadeUnder(actor, OBJECT_SHADE.width, OBJECT_SHADE.depth)
+  actor.userData.shade.position.y -= OBJECT_FILL / 2
+  return actor
 }
 
 function fitIntoUnitCell(model) {

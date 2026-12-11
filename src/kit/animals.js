@@ -1,10 +1,13 @@
 import * as THREE from 'three'
 import { createPictureTexture, loadPicture, pictureSizeInPixels } from './pictures.js'
+import { shadeUnder } from './shade.js'
 
 const PICTURE_FOLDER = './animals'
 const FRONT_ARC = THREE.MathUtils.degToRad(35)
 const BACK_ARC = THREE.MathUtils.degToRad(35)
 const MOUTH_HEIGHT_SHARE = 0.5
+const SHADE_WIDTH_SHARE = 0.8
+const SHADE_DEPTH_SHARE = 0.46
 
 const animalDesigns = {
   cow: { height: 2.2, size: 1 },
@@ -76,6 +79,7 @@ export function buildAnimal(animalId) {
 
   mouth.position.y = height * MOUTH_HEIGHT_SHARE
   animal.add(picture, mouth)
+  shadeUnder(animal, height * SHADE_WIDTH_SHARE, height * SHADE_DEPTH_SHARE)
   animal.userData.mouth = mouth
   animal.userData.size = size
   animal.userData.height = height

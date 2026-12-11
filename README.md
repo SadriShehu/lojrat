@@ -7,7 +7,7 @@ Nine small games in Albanian for a child of 3 years. The games use three.js.
 | Ferma e kafshëve | 16 animals walk on the farm. The child finds the animal that the caption shows. The animal then leaves and a new animal arrives. |
 | Tullumbacet | Pops the balloons that have the colour in the caption. |
 | Ushqe kafshën | The animal asks for one food. The child taps only that food. The game counts from 1 to 5. |
-| Treni i formave | Taps the shape that the caption shows. From level 3, the child must also match the colour of the wagon. |
+| Treni i formave | Taps the shape that the caption shows. The shape then goes into its wagon. From level 3, the child must also match the colour of the wagon. |
 | Shkronjat | Taps the first letter of a figure, or the letter that the caption shows. |
 | Numrat | Counts the objects and taps the number, or taps the number that the caption shows. |
 | Labirinti | Helps an animal to find its food in a maze. |
@@ -45,6 +45,8 @@ The files are in `public/objects/`, one file for each object. The list of the ob
 
 The pictures with `white` in the name, the `balloon` and the `wagon` are white. The game gives them a colour.
 
+The `train` and the `wagon` show the engine and a wagon from the front left side. The train game looks at the track from the same side.
+
 The flowers (`daisies`, `tulips` and `pinkFlowers`) and the grass tufts (`grassTuftLow` and `grassTuftTall`) stand up from the ground. Each game says where they can grow, so that they do not cover the things that the child must tap.
 
 ### Textures
@@ -52,17 +54,38 @@ The flowers (`daisies`, `tulips` and `pinkFlowers`) and the grass tufts (`grassT
 The files are in `public/textures/`:
 
 - `grass.webp` covers the ground.
-- `hedge.webp` covers the round bushes that make the walls and the hedges of the maze.
+- `hedge.webp` covers the hedges of the maze.
 - `path.webp` covers the floor of the maze. The game gives it a colour.
 - `track.webp` is the railway track of the train game.
 
 Each texture repeats with no visible edge. To get this, each file is a small picture with its mirror images next to it.
+
+### Backgrounds
+
+The files are in `public/backdrops/`. Each background has two files: `<name>-wide.webp` for a wide screen and `<name>-tall.webp` for a tall screen. The game shows the file that agrees with the screen and cuts the sides or the top to fill the screen.
+
+- `room` is the pink room of the letters game.
+- `playroom` is the room with the green rug of the numbers game.
+- `rug` is the red rug of the memory game. The cards lie on it.
+- `table` is the table of the puzzle game. The pieces lie on it.
+- `sky` is the sky of the balloon game and of the train game.
+
+The function `paintBackdrop` in `src/kit/scenery.js` shows a background.
+
+### Depth
+
+Each game shows its scene with depth:
+
+- The camera looks at the scene from an angle. Things that are far are small.
+- The animals, the food, the blocks and the hedges have a soft shadow below them. The shadows come from `src/kit/shade.js`.
+- The function `frameAround` of the stage moves the camera until a list of points fits on the screen. A game gives it the corners of its scene.
 
 ### Game select screen
 
 The files are in `public/ui/`:
 
 - `title.webp` is the name of the game.
+- `menu-wide.webp` and `menu-tall.webp` are the background, for a wide screen and for a tall screen.
 - `covers/<game>.webp` is the cover picture of a game, in the 16:9 format.
 - `logos/<game>.webp` is the name of a game, as a picture with a transparent background.
 - `roundPlate.webp` is the plate of the home button.

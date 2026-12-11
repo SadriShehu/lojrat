@@ -17,6 +17,8 @@ import { galleryTitle, gameTitles } from './strings.js'
 const MAXIMUM_PIXEL_RATIO = 2
 const LONGEST_FRAME_SECONDS = 0.1
 const TITLE_PICTURE = './ui/title.webp'
+const MENU_WIDE_PICTURE = './ui/menu-wide.webp'
+const MENU_TALL_PICTURE = './ui/menu-tall.webp'
 const ROUND_PLATE_PICTURE = './ui/roundPlate.webp'
 const COVER_FOLDER = './ui/covers'
 const LOGO_FOLDER = './ui/logos'
@@ -38,12 +40,14 @@ const gallery = document.getElementById('gallery')
 const homeButton = document.getElementById('home-button')
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
 const frameTimer = new THREE.Timer()
+const tallScreen = window.matchMedia('(orientation: portrait)')
 let activeStage = null
 
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAXIMUM_PIXEL_RATIO))
 homeButton.style.backgroundImage = `url(${ROUND_PLATE_PICTURE})`
 homeButton.append(buildPicture(objectPictureAddress('house')))
 buildGallery()
+showMenuPicture()
 loadRecordedClipList()
 
 for (const gesture of ['pointerdown', 'pointerup', 'touchend', 'click']) {
@@ -51,6 +55,7 @@ for (const gesture of ['pointerdown', 'pointerup', 'touchend', 'click']) {
 }
 document.addEventListener('contextmenu', (event) => event.preventDefault())
 homeButton.addEventListener('click', returnToGallery)
+tallScreen.addEventListener('change', showMenuPicture)
 new ResizeObserver(matchCanvasSize).observe(canvas)
 
 renderer.setAnimationLoop((timestamp) => {
@@ -78,6 +83,10 @@ function buildGallery() {
     card.addEventListener('click', () => openGame(game))
     cards.append(card)
   }
+}
+
+function showMenuPicture() {
+  gallery.style.backgroundImage = `url(${tallScreen.matches ? MENU_TALL_PICTURE : MENU_WIDE_PICTURE})`
 }
 
 function buildPicture(address, description = '') {
