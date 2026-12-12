@@ -197,7 +197,8 @@ export function startBalloons(stage) {
   }
 
   function chooseLaneX() {
-    const halfWidth = Math.max(stage.visibleSize.width / 2 - SIDE_MARGIN, 0.5)
+    const safeWidth = stage.visibleSize.width * (1 - stage.safeBands.side * 2)
+    const halfWidth = Math.max(safeWidth / 2 - SIDE_MARGIN, 0.5)
     const candidates = Array.from({ length: 6 }, () => (Math.random() * 2 - 1) * halfWidth)
     lastSpawnX = candidates.reduce((farthest, candidate) =>
       Math.abs(candidate - lastSpawnX) > Math.abs(farthest - lastSpawnX) ? candidate : farthest,

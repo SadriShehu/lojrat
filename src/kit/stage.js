@@ -11,6 +11,8 @@ const LOWEST_LIFT = THREE.MathUtils.degToRad(5)
 const HIGHEST_LIFT = THREE.MathUtils.degToRad(80)
 const WORLD_UP = new THREE.Vector3(0, 1, 0)
 const SUN_PLACE = new THREE.Vector3(4, 9, 7)
+const SAFE_AREA = { top: '--safe-top', right: '--safe-right', bottom: '--safe-bottom', left: '--safe-left' }
+const SAFE_AREA_CHECK_SECONDS = 0.5
 
 export function createStage(canvas) {
   const scene = new THREE.Scene()
@@ -24,6 +26,7 @@ export function createStage(canvas) {
   const tweens = new Set()
   const timers = new Set()
   const visibleSize = { width: 1, height: 1 }
+  const safeBands = { left: 0, right: 0, top: 0, bottom: 0, side: 0 }
   const turning = { around: 0, lift: 0, pointerId: null, lastX: 0, lastY: 0, travelled: 0 }
   let view = {
     target: new THREE.Vector3(),
@@ -34,6 +37,7 @@ export function createStage(canvas) {
   }
   let framing = null
   let elapsedSeconds = 0
+  let secondsSinceSafeAreaCheck = 0
   let disposed = false
 
   scene.add(root, camera)
@@ -48,11 +52,39 @@ export function createStage(canvas) {
     pointercancel: handlePointerEnd,
   }
   for (const [eventName, listener] of Object.entries(pointerListeners)) canvas.addEventListener(eventName, listener)
+  measureSafeBands()
   aimLights()
   applyView()
 
   function aspectRatio() {
     return canvas.clientWidth / Math.max(canvas.clientHeight, 1)
+  }
+
+  function safeAspectRatio() {
+    return aspectRatio() * (1 - safeBands.side * 2)
+  }
+
+  function measureSafeBands() {
+    const style = getComputedStyle(document.documentElement)
+    const pixels = (name) => Number.parseFloat(style.getPropertyValue(name)) || 0
+    const width = Math.max(canvas.clientWidth, 1)
+    const height = Math.max(canvas.clientHeight, 1)
+    const measured = {
+      left: pixels(SAFE_AREA.left) / width,
+      right: pixels(SAFE_AREA.right) / width,
+      top: pixels(SAFE_AREA.top) / height,
+      bottom: pixels(SAFE_AREA.bottom) / height,
+    }
+    const hasChanged = Object.keys(measured).some((edge) => measured[edge] !== safeBands[edge])
+    Object.assign(safeBands, measured, { side: Math.max(measured.left, measured.right) })
+    return hasChanged
+  }
+
+  function followSafeArea(deltaSeconds) {
+    secondsSinceSafeAreaCheck += deltaSeconds
+    if (secondsSinceSafeAreaCheck < SAFE_AREA_CHECK_SECONDS) return
+    secondsSinceSafeAreaCheck = 0
+    if (measureSafeBands()) resize()
   }
 
   function isPortrait() {
@@ -80,7 +112,7 @@ export function createStage(canvas) {
   }
 
   function measureView({ width, height }) {
-    const aspect = aspectRatio()
+    const aspect = safeAspectRatio()
     const distance = Math.max(height / 2 / HALF_VERTICAL_TANGENT, width / 2 / (HALF_VERTICAL_TANGENT * aspect))
     return { width: 2 * distance * HALF_VERTICAL_TANGENT * aspect, height: 2 * distance * HALF_VERTICAL_TANGENT }
   }
@@ -106,7 +138,7 @@ export function createStage(canvas) {
   function applyView() {
     const aspect = aspectRatio()
     const distanceForHeight = view.height / 2 / HALF_VERTICAL_TANGENT
-    const distanceForWidth = view.width / 2 / (HALF_VERTICAL_TANGENT * aspect)
+    const distanceForWidth = view.width / 2 / (HALF_VERTICAL_TANGENT * safeAspectRatio())
     const distance = Math.max(distanceForHeight, distanceForWidth)
     camera.aspect = aspect
     camera.up.copy(view.upward)
@@ -121,39 +153,44 @@ export function createStage(canvas) {
   function frameAround(points, direction, { top = 0, bottom = 0, side = 0, upward = WORLD_UP } = {}) {
     if (points.length === 0) return
     framing = { points, direction, bands: { top, bottom, side, upward } }
+    const rightBand = side + safeBands.right
+    const leftBand = side + safeBands.left
+    const topBand = top + safeBands.top
+    const bottomBand = bottom + safeBands.bottom
     setView({ target: new THREE.Vector3(), direction, upward, width: SMALLEST_FRAMED_SIZE, height: SMALLEST_FRAMED_SIZE })
     const screenRight = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0)
     const screenUp = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1)
     const towardCamera = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 2)
-    const sideSlope = HALF_VERTICAL_TANGENT * aspectRatio() * (1 - side * 2)
-    const topSlope = HALF_VERTICAL_TANGENT * (1 - top * 2)
-    const bottomSlope = HALF_VERTICAL_TANGENT * (1 - bottom * 2)
+    const rightSlope = HALF_VERTICAL_TANGENT * aspectRatio() * (1 - rightBand * 2)
+    const leftSlope = HALF_VERTICAL_TANGENT * aspectRatio() * (1 - leftBand * 2)
+    const topSlope = HALF_VERTICAL_TANGENT * (1 - topBand * 2)
+    const bottomSlope = HALF_VERTICAL_TANGENT * (1 - bottomBand * 2)
     const reach = { right: -Infinity, left: -Infinity, top: -Infinity, bottom: -Infinity }
     let depthSum = 0
     for (const point of points) {
       const across = point.dot(screenRight)
       const above = point.dot(screenUp)
       const depth = point.dot(towardCamera)
-      reach.right = Math.max(reach.right, across + sideSlope * depth)
-      reach.left = Math.max(reach.left, -across + sideSlope * depth)
+      reach.right = Math.max(reach.right, across + rightSlope * depth)
+      reach.left = Math.max(reach.left, -across + leftSlope * depth)
       reach.top = Math.max(reach.top, above + topSlope * depth)
       reach.bottom = Math.max(reach.bottom, -above + bottomSlope * depth)
       depthSum += depth
     }
     const middleDepth = depthSum / points.length
     const cameraDepth = Math.max(
-      (reach.right + reach.left) / (sideSlope * 2),
+      (reach.right + reach.left) / (rightSlope + leftSlope),
       (reach.top + reach.bottom) / (topSlope + bottomSlope),
       middleDepth + SMALLEST_FRAMED_SIZE / 2 / HALF_VERTICAL_TANGENT,
     )
-    const cameraAcross = (reach.right - reach.left) / 2
+    const cameraAcross = (reach.right - rightSlope * cameraDepth + leftSlope * cameraDepth - reach.left) / 2
     const cameraAbove = (reach.top - topSlope * cameraDepth + bottomSlope * cameraDepth - reach.bottom) / 2
     const height = (cameraDepth - middleDepth) * HALF_VERTICAL_TANGENT * 2
     const target = new THREE.Vector3()
       .addScaledVector(screenRight, cameraAcross)
       .addScaledVector(screenUp, cameraAbove)
       .addScaledVector(towardCamera, middleDepth)
-    setView({ target, width: height * aspectRatio(), height })
+    setView({ target, width: height * safeAspectRatio(), height })
   }
 
   function viewDistance() {
@@ -166,6 +203,7 @@ export function createStage(canvas) {
   }
 
   function resize() {
+    measureSafeBands()
     applyView()
     resizeHandlers.forEach((handler) => handler())
   }
@@ -258,6 +296,7 @@ export function createStage(canvas) {
   function update(deltaSeconds) {
     if (disposed) return
     elapsedSeconds += deltaSeconds
+    followSafeArea(deltaSeconds)
     for (const timer of timers) {
       timer.remaining -= deltaSeconds
       if (timer.remaining > 0) continue
@@ -303,6 +342,7 @@ export function createStage(canvas) {
     camera,
     root,
     visibleSize,
+    safeBands,
     isPortrait,
     fitView,
     measureView,

@@ -1,18 +1,22 @@
-export const puzzleStartIcon = '🧩'
-export const puzzleStartText = 'Ndërto figurën!'
+import { words } from '../kit/language.js'
 
-export const puzzleFigures = [
-  { id: 'cow', emoji: '🐄', name: 'Lopa', backgroundColor: '#bfe9a6', sound: 'cow' },
-  { id: 'dog', emoji: '🐶', name: 'Qeni', backgroundColor: '#ffd9a0', sound: 'dog' },
-  { id: 'cat', emoji: '🐱', name: 'Macja', backgroundColor: '#d9c4f5', sound: 'cat' },
-  { id: 'apple', emoji: '🍎', name: 'Molla', backgroundColor: '#c9f0d0' },
-  { id: 'train', emoji: '🚂', name: 'Treni', backgroundColor: '#ffe59a', sound: 'toot' },
-  { id: 'duck', emoji: '🦆', name: 'Rosa', backgroundColor: '#a9e4f2', sound: 'duck' },
-  { id: 'sun', emoji: '🌞', name: 'Dielli', backgroundColor: '#a8d4ff' },
-  { id: 'car', emoji: '🚗', name: 'Makina', backgroundColor: '#fff0a6' },
-  { id: 'fish', emoji: '🐟', name: 'Peshku', backgroundColor: '#ffd0dc' },
-  { id: 'butterfly', emoji: '🦋', name: 'Flutura', backgroundColor: '#ffe1b8' },
+const figureLooks = [
+  { id: 'cow', emoji: '🐄', backgroundColor: '#bfe9a6', sound: 'cow' },
+  { id: 'dog', emoji: '🐶', backgroundColor: '#ffd9a0', sound: 'dog' },
+  { id: 'cat', emoji: '🐱', backgroundColor: '#d9c4f5', sound: 'cat' },
+  { id: 'apple', emoji: '🍎', backgroundColor: '#c9f0d0' },
+  { id: 'train', emoji: '🚂', backgroundColor: '#ffe59a', sound: 'toot' },
+  { id: 'duck', emoji: '🦆', backgroundColor: '#a9e4f2', sound: 'duck' },
+  { id: 'sun', emoji: '🌞', backgroundColor: '#a8d4ff' },
+  { id: 'car', emoji: '🚗', backgroundColor: '#fff0a6' },
+  { id: 'fish', emoji: '🐟', backgroundColor: '#ffd0dc' },
+  { id: 'butterfly', emoji: '🦋', backgroundColor: '#ffe1b8' },
 ]
+
+export const puzzleStartIcon = '🧩'
+export const puzzleStartText = words.puzzleStartText
+
+export const puzzleFigures = figureLooks.map((look) => ({ ...look, name: words.puzzleFigureNames[look.id] }))
 
 export function figureCaption(figure) {
   return `${figure.name}!`

@@ -1,21 +1,23 @@
+import { words } from '../kit/language.js'
+
 export const mazePairs = [
-  { animalId: 'rabbit', animalWanted: 'lepurin', foodId: 'carrot', foodEmoji: '🥕', foodPlace: 'te karota' },
-  { animalId: 'mouse', animalWanted: 'miun', foodId: 'cheese', foodEmoji: '🧀', foodPlace: 'te djathi' },
-  { animalId: 'dog', animalWanted: 'qenin', foodId: 'bone', foodEmoji: '🦴', foodPlace: 'te kocka' },
-  { animalId: 'cat', animalWanted: 'macen', foodId: 'fish', foodEmoji: '🐟', foodPlace: 'te peshku' },
-  { animalId: 'cow', animalWanted: 'lopën', foodId: 'grass', foodEmoji: '🌿', foodPlace: 'te bari' },
-  { animalId: 'sheep', animalWanted: 'delen', foodId: 'grass', foodEmoji: '🌿', foodPlace: 'te bari' },
-  { animalId: 'pig', animalWanted: 'derrin', foodId: 'apple', foodEmoji: '🍎', foodPlace: 'te molla' },
-  { animalId: 'horse', animalWanted: 'kalin', foodId: 'apple', foodEmoji: '🍎', foodPlace: 'te molla' },
-  { animalId: 'duck', animalWanted: 'rosën', foodId: 'bread', foodEmoji: '🍞', foodPlace: 'te buka' },
-  { animalId: 'bear', animalWanted: 'ariun', foodId: 'honey', foodEmoji: '🍯', foodPlace: 'te mjalti' },
+  { animalId: 'rabbit', foodId: 'carrot', foodEmoji: '🥕' },
+  { animalId: 'mouse', foodId: 'cheese', foodEmoji: '🧀' },
+  { animalId: 'dog', foodId: 'bone', foodEmoji: '🦴' },
+  { animalId: 'cat', foodId: 'fish', foodEmoji: '🐟' },
+  { animalId: 'cow', foodId: 'grass', foodEmoji: '🌿' },
+  { animalId: 'sheep', foodId: 'grass', foodEmoji: '🌿' },
+  { animalId: 'pig', foodId: 'apple', foodEmoji: '🍎' },
+  { animalId: 'horse', foodId: 'apple', foodEmoji: '🍎' },
+  { animalId: 'duck', foodId: 'bread', foodEmoji: '🍞' },
+  { animalId: 'bear', foodId: 'honey', foodEmoji: '🍯' },
 ]
 
-export const tryAnotherWayText = 'Provo një rrugë tjetër!'
+export const tryAnotherWayText = words.tryAnotherWayText
 export const tryAnotherWayVoiceKey = 'maze-try-again'
 
-export function leadText({ animalWanted, foodPlace }) {
-  return `Çoje ${animalWanted} ${foodPlace}!`
+export function leadText({ animalId }) {
+  return words.mazeLeads[animalId]
 }
 
 export function leadVoiceKey({ animalId }) {

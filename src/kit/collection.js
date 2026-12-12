@@ -15,6 +15,14 @@ export function collectedAnimalIds() {
   return readCollection()
 }
 
+export function forgetCollection() {
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    return
+  }
+}
+
 export function collectAnimal(animalId) {
   const collected = readCollection()
   if (collected.includes(animalId)) return

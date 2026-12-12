@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { buildAnimal } from '../kit/animals.js'
 import { playSound, say } from '../kit/audio.js'
 import { collectedAnimalIds } from '../kit/collection.js'
+import { languageCode } from '../kit/language.js'
 import { chooseNextGuide, guideModelId } from '../kit/mascot.js'
 import { easeOutCubic, hop, scaleTo } from '../kit/motions.js'
 import { buildObject, objectPictureAddress } from '../kit/objects.js'
@@ -24,7 +25,7 @@ import { boxCorners } from '../kit/stage.js'
 import { burstStars } from '../kit/stars.js'
 import { buildGlyphTile } from '../kit/tiles.js'
 
-const LOGO_FOLDER = './ui/logos'
+const LOGO_FOLDER = `./ui/logos/${languageCode}`
 const GRAND_PLACE_ID = 'castle'
 const LANES = {
   wide: { columns: 6, across: 5, apart: 9.6, rise: 2.2 },
