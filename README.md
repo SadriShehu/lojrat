@@ -29,13 +29,15 @@ The animals, the food, the toys, the train, the shapes, the letter and number bl
 
 ### Animals
 
-The files are in `public/animals/`. Each animal has three files:
+The files are in `public/animals/`. Each animal has five files:
 
-- `<animal>-side.webp` shows the animal from the side. The animal looks to the right.
 - `<animal>-front.webp` shows the animal from the front.
+- `<animal>-frontSide.webp` shows the animal between the front and the side. The animal comes to the viewer and to the right.
+- `<animal>-side.webp` shows the animal from the side. The animal looks to the right.
+- `<animal>-backSide.webp` shows the animal between the back and the side. The animal goes away from the viewer and to the right.
 - `<animal>-back.webp` shows the animal from the back.
 
-The game shows the picture that agrees with the direction of the animal. For an animal that goes to the left, the game turns the side picture.
+The game shows the picture that agrees with the direction of the animal, in eight directions. For an animal that goes to the left, the game turns the picture.
 
 The size of each animal in the games is in `animalDesigns` in `src/kit/animals.js`.
 
@@ -96,7 +98,7 @@ A new game needs a cover and a logo with the id of the game in the file name.
 
 - Make each file 512 pixels tall, with a transparent background.
 - Make the figure 488 pixels tall and put a clear margin of 12 pixels on all sides. The feet are then at the same height in all pictures.
-- For a new animal, add the three files and add the animal to `animalDesigns`.
+- For a new animal, add the five files and add the animal to `animalDesigns`.
 - For a new object, add the file and add its name to `objectIds`.
 
 Note: the pictures were made with an AI image model (Nano Banana 3, through Higgsfield).

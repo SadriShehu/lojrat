@@ -3,8 +3,8 @@ import { createPictureTexture, loadPicture, pictureSizeInPixels } from './pictur
 import { shadeUnder } from './shade.js'
 
 const PICTURE_FOLDER = './animals'
-const FRONT_ARC = THREE.MathUtils.degToRad(35)
-const BACK_ARC = THREE.MathUtils.degToRad(35)
+const EIGHTH_TURN = Math.PI / 4
+const POSE_HOLD = 0.08
 const MOUTH_HEIGHT_SHARE = 0.5
 const SHADE_WIDTH_SHARE = 0.8
 const SHADE_DEPTH_SHARE = 0.46
@@ -29,9 +29,10 @@ const animalDesigns = {
 }
 
 export const animalIds = Object.keys(animalDesigns)
-export const animalPoses = ['side', 'front', 'back']
+export const animalPoses = ['front', 'frontSide', 'side', 'backSide', 'back']
 
 const facing = new THREE.Vector3()
+const towardViewer = new THREE.Vector3()
 
 for (const animalId of animalIds) {
   animalPoses.forEach((pose) => loadPicture(animalPictureAddress(animalId, pose)))
@@ -48,6 +49,7 @@ export function buildAnimal(animalId) {
   const textures = {}
   const material = new THREE.SpriteMaterial({ map: textureOf('side'), alphaTest: 0.02 })
   const picture = new THREE.Sprite(material)
+  let shownStep = null
 
   function textureOf(pose) {
     textures[pose] ??= createPictureTexture(animalPictureAddress(animalId, pose))
@@ -71,8 +73,9 @@ export function buildAnimal(animalId) {
   picture.scale.set(height, height, 1)
   picture.position.y = height / 2
   picture.onBeforeRender = (renderer, scene, camera) => {
-    const { pose, isMirrored } = poseSeenBy(camera, animal)
-    showPose(pose, isMirrored)
+    const { step, isMirrored } = turnSeenBy(camera, animal, shownStep)
+    shownStep = step
+    showPose(animalPoses[step], isMirrored && step > 0 && step < animalPoses.length - 1)
     material.rotation = animal.rotation.z
   }
   material.addEventListener('dispose', () => Object.values(textures).forEach((texture) => texture.dispose()))
@@ -91,10 +94,14 @@ export function mouthPositionOf(animal) {
   return animal.userData.mouth.getWorldPosition(new THREE.Vector3())
 }
 
-function poseSeenBy(camera, animal) {
-  facing.set(0, 0, 1).transformDirection(animal.matrixWorld).transformDirection(camera.matrixWorldInverse)
-  const turn = Math.atan2(facing.x, facing.z)
-  if (Math.abs(turn) < FRONT_ARC) return { pose: 'front', isMirrored: false }
-  if (Math.abs(turn) > Math.PI - BACK_ARC) return { pose: 'back', isMirrored: false }
-  return { pose: 'side', isMirrored: turn < 0 }
+function turnSeenBy(camera, animal, shownStep) {
+  facing.set(0, 0, 1).transformDirection(animal.matrixWorld)
+  towardViewer.setFromMatrixColumn(camera.matrixWorld, 2)
+  const turn = Math.atan2(
+    facing.x * towardViewer.z - facing.z * towardViewer.x,
+    facing.x * towardViewer.x + facing.z * towardViewer.z,
+  )
+  const steps = Math.abs(turn) / EIGHTH_TURN
+  const staysOnShownStep = shownStep !== null && Math.abs(steps - shownStep) < 0.5 + POSE_HOLD
+  return { step: staysOnShownStep ? shownStep : Math.round(steps), isMirrored: turn < 0 }
 }
