@@ -3,11 +3,14 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { animalIds, animalPictureAddress, buildAnimal } from '../kit/animals.js'
 import { playSound, say } from '../kit/audio.js'
 import { showCaption } from '../kit/caption.js'
+import { collectAnimal } from '../kit/collection.js'
+import { createHelper } from '../kit/hints.js'
 import { hop, scaleTo, easeInQuad } from '../kit/motions.js'
 import { buildObject, objectPictureAddress } from '../kit/objects.js'
-import { sphere, pickRandom, pickRandomExcept, shuffled } from '../kit/parts.js'
+import { pickRandom, pickRandomExcept, shuffled } from '../kit/parts.js'
+import { buildProp, buildProps, keepViewClear, makePlayful, prepareGrowth } from '../kit/props.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
-import { buildGround, buildMeadowPlants, paintSky } from '../kit/scenery.js'
+import { buildBush, buildLandscape, buildMeadowPlants, buildTree, paintSky } from '../kit/scenery.js'
 import { burstStars } from '../kit/stars.js'
 import { createShadeMaker } from '../kit/shade.js'
 import { createTilingTexture, drapeTexture, texturedPart, tiledBox } from '../kit/textures.js'
@@ -27,26 +30,33 @@ const LONG_ROUTE_SHARE = 0.75
 
 const CELL_SIZE = 2
 const FLOOR_THICKNESS = 0.1
-const HEDGE_THICKNESS = 0.46
-const HEDGE_HEIGHT = 0.6
-const HEDGE_ROUNDING = 0.21
-const HEDGE_SINK = 0.24
-const HEDGE_END_GAP = 0.12
-const HEDGE_TILE_SIZE = 1.9
-const HEDGE_TINT = '#d9efcf'
-const POST_RADIUS = 0.37
-const POST_TOP = 0.84
-const BLOCK_GAP = 0.08
-const BLOCK_HEIGHT = 0.78
-const BLOCK_ROUNDING = 0.34
-const BLOCK_FLOWER_HEIGHT = 0.75
-const BLOCK_FLOWER_IDS = ['daisies', 'tulips', 'pinkFlowers']
-const SHADE_SPREAD = 0.36
+const HEDGE_THICKNESS = 0.56
+const HEDGE_HEIGHT = 0.58
+const HEDGE_ROUNDING = 0.06
+const HEDGE_TILE_SIZE = 1.6
+const HEDGE_GLOW = 0.5
+const HEDGE_ROOT_SHADE = '#6f9c63'
+const HEDGE_TOP = FLOOR_THICKNESS + HEDGE_HEIGHT
+const HOLE_FOUNTAIN_HEIGHT = 2
+const SHADE_SPREAD = 0.3
 const SHADE_SHIFT = { x: -0.07, z: -0.1 }
-const FLOWER_COUNT = 18
-const FLOWER_RING_WIDTH = 5
+const FLOWER_COUNT = 22
+const FLOWER_RING_WIDTH = 6
 const FLOWER_GAP = 1
-const ANIMAL_HEIGHT = 1.3
+const ANIMAL_HEIGHT = 1.2
+const GARDEN_GAP = 1.5
+const growingProps = [
+  { id: 'mushroom', height: 0.9, x: -10, z: 6.5 },
+  { id: 'flowerPot', height: 0.9, x: 10, z: 7 },
+  { id: 'sunflower', height: 1.7, x: -10.5, z: -3 },
+  { id: 'rock', span: 1.4, x: 11, z: -2 },
+  { id: 'hotAirBalloon', height: 6, x: 13, y: 8, z: -22, shade: null },
+]
+const bedPlants = [
+  { id: 'flowerPot', height: 0.95 },
+  { id: 'mushroom', height: 0.85 },
+  { id: 'sunflower', height: 1.3 },
+]
 const FOOD_SPAN = 1
 const ARROW_HIT_RADIUS = 1
 const ARROW_HEIGHT = 0.25
@@ -60,22 +70,35 @@ const PORTRAIT_TOP_BAND_PIXELS = 165
 const LANDSCAPE_TOP_BAND_PIXELS = 100
 const BOTTOM_BAND_SHARE = 0.03
 
-const FLOOR_COLORS = ['#fff3cf', '#f5e2ad']
-const GOAL_FLOOR_COLOR = '#ffd54f'
+const FLOOR_COLORS = ['#ffffff', '#f4ecdc']
+const GOAL_FLOOR_COLOR = '#ffdf80'
 const PATH_TILE_SIZE = 2
 const ARROW_SPAN = 1.25
 
 const levels = [
-  { longSide: 2, shortSide: 2, fewestChoices: 1, mostChoices: 1, longestDeadEnd: 1 },
-  { longSide: 3, shortSide: 2, fewestChoices: 1, mostChoices: 2, longestDeadEnd: 2 },
-  { longSide: 3, shortSide: 3, fewestChoices: 1, mostChoices: 2, longestDeadEnd: 2 },
-  { longSide: 4, shortSide: 3, fewestChoices: 2, mostChoices: 3, longestDeadEnd: 3 },
-  { longSide: 5, shortSide: 4, fewestChoices: 2, mostChoices: 4, longestDeadEnd: 3 },
-  { longSide: 6, shortSide: 5, fewestChoices: 3, mostChoices: 5, longestDeadEnd: 4 },
+  { shape: 'block', longSide: 2, shortSide: 2, fewestChoices: 1, mostChoices: 1, longestDeadEnd: 1 },
+  { shape: 'block', longSide: 3, shortSide: 2, fewestChoices: 1, mostChoices: 2, longestDeadEnd: 2 },
+  { shape: 'corner', longSide: 4, shortSide: 3, fewestChoices: 1, mostChoices: 2, longestDeadEnd: 2 },
+  { shape: 'rounded', longSide: 5, shortSide: 3, fewestChoices: 2, mostChoices: 3, longestDeadEnd: 3 },
+  { shape: 'ring', longSide: 5, shortSide: 4, fewestChoices: 2, mostChoices: 4, longestDeadEnd: 3 },
+  { shape: 'diamond', longSide: 6, shortSide: 5, fewestChoices: 3, mostChoices: 5, longestDeadEnd: 4 },
 ]
+
+const cornerDepth = (column, row, columns, rows) =>
+  Math.min(column, columns - 1 - column) + Math.min(row, rows - 1 - row)
+const isNearMiddle = (place, size) => Math.abs(place - (size - 1) / 2) < 1
+
+const mazeShapes = {
+  block: () => true,
+  corner: (column, row, columns, rows) => column < Math.ceil(columns / 2) || row >= Math.floor(rows / 2),
+  rounded: (column, row, columns, rows) => cornerDepth(column, row, columns, rows) >= 1,
+  ring: (column, row, columns, rows) => !(isNearMiddle(column, columns) && isNearMiddle(row, rows)),
+  diamond: (column, row, columns, rows) => cornerDepth(column, row, columns, rows) >= 2,
+}
 
 export function startMaze(stage) {
   const progress = createProgress({ highestLevel: HIGHEST_LEVEL, pointsPerLevel: POINTS_PER_LEVEL })
+  const helper = createHelper(stage)
   const playablePairs = mazePairs.filter(({ animalId }) => animalIds.includes(animalId))
   let pair = null
   let maze = null
@@ -85,9 +108,12 @@ export function startMaze(stage) {
   let arrows = []
   let trail = []
   let closedExits = new Set()
+  const gardenThings = []
 
   paintSky(stage)
-  stage.root.add(buildGround())
+  stage.root.add(buildLandscape({ stage }))
+  keepViewClear(stage, gardenThings)
+  prepareGrowth(stage, stage.root, growingProps)
   stage.onResize(frameMaze)
   stage.onFrame(animateArrowsAndFood)
   playMaze()
@@ -115,7 +141,7 @@ export function startMaze(stage) {
     const corners = [-1, 1].flatMap((side) => [-1, 1].map((end) => [side * halfWidth, end * halfDepth]))
     return [
       ...corners.map(([x, z]) => new THREE.Vector3(x, 0, z)),
-      ...corners.map(([x, z]) => new THREE.Vector3(x, POST_TOP, z)),
+      ...corners.map(([x, z]) => new THREE.Vector3(x, HEDGE_TOP, z)),
       ...corners.map(([x, z]) => new THREE.Vector3(x - Math.sign(x) * CELL_SIZE * 0.5, ANIMAL_HEIGHT, z - Math.sign(z) * CELL_SIZE * 0.5)),
     ]
   }
@@ -137,11 +163,16 @@ export function startMaze(stage) {
     closedExits = new Set()
     buildMazeScene()
     frameMaze()
-    showTask()
-    say(leadVoiceKey(pair))
+    sayTask()
+    helper.ask({ repeat: sayTask })
     await scaleTo(stage, animal, animal.userData.walkingScale)
     await stage.wait(0.5)
     followCorridor()
+  }
+
+  function sayTask() {
+    showTask()
+    say(leadVoiceKey(pair))
   }
 
   function showTask() {
@@ -154,14 +185,14 @@ export function startMaze(stage) {
     mazeScene = new THREE.Group()
     for (let cell = 0; cell < maze.columns * maze.rows; cell++) {
       const position = cellPosition(cell)
+      if (!maze.inside[cell]) continue
       if (maze.links[cell].length === 0) {
-        mazeScene.add(hedges.buildBlock(position.x, position.z, BLOCK_FLOWER_IDS[cell % BLOCK_FLOWER_IDS.length]))
+        mazeScene.add(buildFlowerBed(cell, position))
         continue
       }
       mazeScene.add(buildFloorTile(cell, position, pathTexture), ...buildWallsAround(cell, position, hedges))
     }
-    mazeScene.add(...hedges.buildPosts())
-    mazeScene.add(buildFlowersAround())
+    mazeScene.add(...buildHoleFountain(), buildFlowersAround(), buildGarden())
     animal = buildWalker(pair.animalId)
     animal.position.copy(cellPosition(maze.start))
     animal.rotation.y = headingBetween(cellPosition(maze.start), cellPosition(maze.links[maze.start][0]))
@@ -191,6 +222,62 @@ export function startMaze(stage) {
       )
   }
 
+  function buildFlowerBed(cell, position) {
+    const { id, height } = bedPlants[cell % bedPlants.length]
+    const plant = buildProp(id, { height })
+    plant.position.set(position.x, 0, position.z)
+    plant.rotation.y = cell * 1.3
+    return plant
+  }
+
+  function buildHoleFountain() {
+    const holeCells = maze.inside
+      .map((isInside, cell) => (isInside ? null : cell))
+      .filter((cell) => cell !== null && sidesOf(cell, maze.columns, maze.rows).every(({ neighbor }) => neighbor !== null))
+    if (holeCells.length === 0) return []
+    const middle = holeCells
+      .reduce((sum, cell) => sum.add(cellPosition(cell)), new THREE.Vector3())
+      .divideScalar(holeCells.length)
+    const fountain = buildProp('fountain', { height: HOLE_FOUNTAIN_HEIGHT })
+    fountain.position.set(middle.x, 0, middle.z)
+    return [fountain]
+  }
+
+  function buildGarden() {
+    const sideReach = (maze.columns * CELL_SIZE) / 2 + GARDEN_GAP
+    const backReach = (maze.rows * CELL_SIZE) / 2 + GARDEN_GAP
+    const garden = buildProps([
+      { id: 'gardenArch', height: 2.6, z: -backReach - 0.3 },
+      { id: 'fountain', height: 2.4, z: -backReach - 4.2 },
+      { id: 'bench', height: 0.95, x: -3.4, z: -backReach - 3 },
+      { id: 'bench', height: 0.95, x: 3.4, z: -backReach - 3 },
+      { id: 'lampPost', height: 2.5, x: -5.4, z: -backReach - 3.4 },
+      { id: 'lampPost', height: 2.5, x: 5.4, z: -backReach - 3.4 },
+      { id: 'flowerPot', height: 0.85, x: -sideReach - 0.2, z: backReach + 0.2 },
+      { id: 'flowerPot', height: 0.85, x: sideReach + 0.2, z: backReach + 0.2 },
+      { id: 'mushroom', height: 0.9, x: -sideReach - 1.6, z: 0.8 },
+      { id: 'appleTree', height: 4.4, x: -sideReach - 4.2, z: -backReach - 2.4 },
+      { id: 'pine', height: 5.4, x: sideReach + 4.6, z: -backReach - 3.6 },
+      { id: 'pine', height: 4.6, x: -sideReach - 6.5, z: -backReach - 6 },
+      { id: 'rock', span: 1.4, x: sideReach + 2.2, z: 1.4, turnDegrees: 70 },
+    ])
+    const tree = buildTree()
+    tree.position.set(sideReach + 6, 0, -1.5)
+    garden.add(tree)
+    for (const [x, z] of [
+      [-sideReach - 2.6, -2.2],
+      [sideReach + 2.4, -backReach - 1.2],
+      [-sideReach - 2.2, backReach + 2.4],
+    ]) {
+      const bush = buildBush(1)
+      bush.position.set(x, 0, z)
+      garden.add(bush)
+    }
+    gardenThings.splice(0, gardenThings.length, ...garden.children)
+    makePlayful(stage, garden.children)
+    return garden
+  }
+
   function buildFlowersAround() {
     const halfWidth = (maze.columns * CELL_SIZE) / 2 + FLOWER_GAP
     const halfDepth = (maze.rows * CELL_SIZE) / 2 + FLOWER_GAP
@@ -207,9 +294,9 @@ export function startMaze(stage) {
   }
 
   function needsWall(cell, neighbor) {
-    if (neighbor === null) return true
-    const neighborIsOpen = maze.links[neighbor].length > 0
-    return neighborIsOpen && neighbor > cell && !maze.links[cell].includes(neighbor)
+    if (neighbor === null || !maze.inside[neighbor]) return true
+    if (maze.links[neighbor].length === 0) return true
+    return neighbor > cell && !maze.links[cell].includes(neighbor)
   }
 
   function openExits() {
@@ -272,7 +359,6 @@ export function startMaze(stage) {
 
   async function turnBackFromDeadEnd() {
     playSound('nudge')
-    progress.penalize()
     showCaption({ icon: '🚧', text: tryAnotherWayText })
     say(tryAnotherWayVoiceKey)
     await shakeHead()
@@ -300,6 +386,7 @@ export function startMaze(stage) {
     const starsPosition = cellPosition(maze.goal).setY(1.2)
     const praiseIndex = Math.floor(Math.random() * praiseWords.length)
     food = null
+    helper.done()
     playSound('munch')
     scaleTo(stage, eatenFood, 0, { duration: 0.35, ease: easeInQuad })
     await hop(stage, animal, { height: 0.3, duration: 0.4 })
@@ -307,6 +394,7 @@ export function startMaze(stage) {
     playSound(pair.animalId)
     burstStars(stage, starsPosition)
     progress.reward()
+    collectAnimal(pair.animalId)
     showCaption({ picture: animalPictureAddress(pair.animalId), text: praiseWords[praiseIndex] })
     say(`praise-${praiseIndex}`)
     hop(stage, animal, { height: 0.7, duration: 0.6 })
@@ -359,15 +447,14 @@ function link(links, first, second) {
   links[second].push(first)
 }
 
-function carvePassages(columns, rows) {
-  const cellCount = columns * rows
-  const links = emptyLinks(cellCount)
-  const firstCell = Math.floor(Math.random() * cellCount)
+function carvePassages(columns, rows, inside) {
+  const links = emptyLinks(columns * rows)
+  const firstCell = pickRandom(inside.flatMap((isInside, cell) => (isInside ? [cell] : [])))
   const visited = new Set([firstCell])
   const carvingTrail = [firstCell]
   while (carvingTrail.length > 0) {
     const cell = carvingTrail.at(-1)
-    const unvisited = adjacentCells(cell, columns, rows).filter((neighbor) => !visited.has(neighbor))
+    const unvisited = adjacentCells(cell, columns, rows).filter((neighbor) => inside[neighbor] && !visited.has(neighbor))
     if (unvisited.length === 0) {
       carvingTrail.pop()
       continue
@@ -400,7 +487,7 @@ function routeFrom(start, stepTowardGoal) {
 }
 
 function listRoutes(links) {
-  const cells = links.map((_, cell) => cell)
+  const cells = links.flatMap((cellLinks, cell) => (cellLinks.length > 0 ? [cell] : []))
   const deadEnds = cells.filter((cell) => links[cell].length === 1)
   return deadEnds.flatMap((goal) => {
     const stepTowardGoal = stepsToward(goal, links)
@@ -452,14 +539,17 @@ function keepRouteWithDeadEnds(links, { route, junctions }, level) {
 function planMaze(level, isPortrait) {
   const columns = isPortrait ? level.shortSide : level.longSide
   const rows = isPortrait ? level.longSide : level.shortSide
+  const inside = Array.from({ length: columns * rows }, (_, cell) =>
+    mazeShapes[level.shape](cell % columns, Math.floor(cell / columns), columns, rows),
+  )
   for (let attempt = 0; ; attempt++) {
-    const passages = carvePassages(columns, rows)
+    const passages = carvePassages(columns, rows, inside)
     const fewestChoices = attempt < MAZE_PLAN_ATTEMPTS ? level.fewestChoices : 0
     const chosen = pickRoute(passages, fewestChoices)
     if (!chosen) continue
     const links = keepRouteWithDeadEnds(passages, chosen, level)
     const goal = chosen.route.at(-1)
-    return { columns, rows, links, start: chosen.route[0], goal, stepTowardGoal: stepsToward(goal, links) }
+    return { columns, rows, inside, links, start: chosen.route[0], goal, stepTowardGoal: stepsToward(goal, links) }
   }
 }
 
@@ -470,73 +560,56 @@ function buildWalker(animalId) {
   return walker
 }
 
+function shadeTowardRoot(shape) {
+  const root = new THREE.Color(HEDGE_ROOT_SHADE)
+  const tint = new THREE.Color()
+  const { position } = shape.attributes
+  const tints = []
+  for (let index = 0; index < position.count; index++) {
+    const lift = THREE.MathUtils.clamp(position.getY(index) / HEDGE_HEIGHT + 0.5, 0, 1)
+    tint.lerpColors(root, new THREE.Color('#ffffff'), lift)
+    tints.push(tint.r, tint.g, tint.b)
+  }
+  shape.setAttribute('color', new THREE.Float32BufferAttribute(tints, 3))
+  return shape
+}
+
 function createHedgeMaker() {
   const leaves = createTilingTexture('hedge')
-  const material = new THREE.MeshStandardMaterial({ map: leaves, color: HEDGE_TINT, roughness: 0.85 })
+  const material = new THREE.MeshStandardMaterial({
+    map: leaves,
+    vertexColors: true,
+    roughness: 0.95,
+    emissive: '#ffffff',
+    emissiveMap: leaves,
+    emissiveIntensity: HEDGE_GLOW,
+  })
   const buildShade = createShadeMaker()
-  const postPlaces = new Map()
 
-  function buildLeafyPart(geometry, x, y, z) {
-    const leafyPart = new THREE.Mesh(drapeTexture(geometry, HEDGE_TILE_SIZE, x, z), material)
-    leafyPart.position.set(x, y, z)
-    return leafyPart
-  }
-
-  function buildShadeUnder(width, depth, x, z) {
-    return buildShade(
-      width + SHADE_SPREAD * 2,
-      depth + SHADE_SPREAD * 2,
-      x + SHADE_SHIFT.x,
-      FLOOR_THICKNESS,
-      z + SHADE_SHIFT.z,
-    )
-  }
-
-  function rememberPost(x, z) {
-    postPlaces.set(`${Math.round(x * 2)},${Math.round(z * 2)}`, { x, z })
+  function buildHedgePart(width, height, depth, x, z) {
+    const shape = new RoundedBoxGeometry(width, height, depth, 2, HEDGE_ROUNDING)
+    const hedgePart = new THREE.Mesh(shadeTowardRoot(drapeTexture(shape, HEDGE_TILE_SIZE, x, z)), material)
+    hedgePart.position.set(x, FLOOR_THICKNESS + height / 2, z)
+    return hedgePart
   }
 
   return {
     buildWall(x, z, runsAcross) {
-      const length = CELL_SIZE - HEDGE_END_GAP
+      const length = CELL_SIZE + HEDGE_THICKNESS
       const width = runsAcross ? length : HEDGE_THICKNESS
       const depth = runsAcross ? HEDGE_THICKNESS : length
-      const fullHeight = HEDGE_HEIGHT + HEDGE_SINK
       const wall = new THREE.Group()
       wall.add(
-        buildLeafyPart(
-          new RoundedBoxGeometry(width, fullHeight, depth, 5, HEDGE_ROUNDING),
-          x,
-          HEDGE_HEIGHT - fullHeight / 2,
-          z,
+        buildHedgePart(width, HEDGE_HEIGHT, depth, x, z),
+        buildShade(
+          width + SHADE_SPREAD * 2,
+          depth + SHADE_SPREAD * 2,
+          x + SHADE_SHIFT.x,
+          FLOOR_THICKNESS,
+          z + SHADE_SHIFT.z,
         ),
-        buildShadeUnder(width, depth, x, z),
       )
-      const reach = CELL_SIZE / 2
-      rememberPost(runsAcross ? x - reach : x, runsAcross ? z : z - reach)
-      rememberPost(runsAcross ? x + reach : x, runsAcross ? z : z + reach)
       return wall
-    },
-    buildPosts() {
-      return [...postPlaces.values()].map(({ x, z }) => buildLeafyPart(sphere(POST_RADIUS), x, POST_TOP - POST_RADIUS, z))
-    },
-    buildBlock(x, z, flowerId) {
-      const side = CELL_SIZE - BLOCK_GAP
-      const fullHeight = BLOCK_HEIGHT + HEDGE_SINK
-      const flowers = buildObject(flowerId, { height: BLOCK_FLOWER_HEIGHT })
-      flowers.position.set(x, BLOCK_HEIGHT - 0.06, z)
-      const block = new THREE.Group()
-      block.add(
-        buildLeafyPart(
-          new RoundedBoxGeometry(side, fullHeight, side, 6, BLOCK_ROUNDING),
-          x,
-          BLOCK_HEIGHT - fullHeight / 2,
-          z,
-        ),
-        buildShadeUnder(side, side, x, z),
-        flowers,
-      )
-      return block
     },
   }
 }

@@ -3,8 +3,14 @@ import { hideCaption } from './caption.js'
 
 const VERTICAL_FIELD_OF_VIEW = 40
 const HALF_VERTICAL_TANGENT = Math.tan(THREE.MathUtils.degToRad(VERTICAL_FIELD_OF_VIEW / 2))
-const FRAMING_PASSES = 6
 const SMALLEST_FRAMED_SIZE = 1
+const TURN_START_PIXELS = 10
+const TURN_PER_PIXEL = 0.008
+const LIFT_PER_PIXEL = 0.004
+const LOWEST_LIFT = THREE.MathUtils.degToRad(5)
+const HIGHEST_LIFT = THREE.MathUtils.degToRad(80)
+const WORLD_UP = new THREE.Vector3(0, 1, 0)
+const SUN_PLACE = new THREE.Vector3(4, 9, 7)
 
 export function createStage(canvas) {
   const scene = new THREE.Scene()
@@ -18,22 +24,31 @@ export function createStage(canvas) {
   const tweens = new Set()
   const timers = new Set()
   const visibleSize = { width: 1, height: 1 }
+  const turning = { around: 0, lift: 0, pointerId: null, lastX: 0, lastY: 0, travelled: 0 }
   let view = {
     target: new THREE.Vector3(),
     direction: new THREE.Vector3(0, 0, 1),
+    upward: WORLD_UP,
     width: 10,
     height: 10,
   }
+  let framing = null
   let elapsedSeconds = 0
   let disposed = false
 
-  scene.add(root)
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xcfe8c0, 1.6))
+  scene.add(root, camera)
+  const skyLight = new THREE.HemisphereLight(0xffffff, 0xcfe8c0, 1.6)
   const sunLight = new THREE.DirectionalLight(0xffffff, 1.7)
-  sunLight.position.set(4, 9, 7)
-  scene.add(sunLight)
+  scene.add(skyLight, sunLight)
 
-  canvas.addEventListener('pointerdown', handlePointerDown)
+  const pointerListeners = {
+    pointerdown: handlePointerDown,
+    pointermove: handlePointerMove,
+    pointerup: handlePointerEnd,
+    pointercancel: handlePointerEnd,
+  }
+  for (const [eventName, listener] of Object.entries(pointerListeners)) canvas.addEventListener(eventName, listener)
+  aimLights()
   applyView()
 
   function aspectRatio() {
@@ -45,8 +60,47 @@ export function createStage(canvas) {
   }
 
   function fitView(nextView) {
+    framing = null
+    setView(nextView)
+  }
+
+  function setView(nextView) {
     view = { ...view, ...nextView }
+    aimLights()
     applyView()
+  }
+
+  function aimLights() {
+    skyLight.position.copy(view.upward)
+    sunLight.position.copy(SUN_PLACE).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(WORLD_UP, view.upward))
+  }
+
+  function tintBounceLight(color) {
+    skyLight.groundColor.set(color)
+  }
+
+  function measureView({ width, height }) {
+    const aspect = aspectRatio()
+    const distance = Math.max(height / 2 / HALF_VERTICAL_TANGENT, width / 2 / (HALF_VERTICAL_TANGENT * aspect))
+    return { width: 2 * distance * HALF_VERTICAL_TANGENT * aspect, height: 2 * distance * HALF_VERTICAL_TANGENT }
+  }
+
+  function turnedDirection() {
+    const direction = view.direction.clone().normalize()
+    const flat = direction.clone().projectOnPlane(view.upward)
+    if (flat.lengthSq() < 1e-6) return direction
+    const ownLift = Math.atan2(direction.dot(view.upward), flat.length())
+    const lift = THREE.MathUtils.clamp(
+      ownLift + turning.lift,
+      Math.min(ownLift, LOWEST_LIFT),
+      Math.max(ownLift, HIGHEST_LIFT),
+    )
+    turning.lift = lift - ownLift
+    return flat
+      .normalize()
+      .applyAxisAngle(view.upward, turning.around)
+      .multiplyScalar(Math.cos(lift))
+      .addScaledVector(view.upward, Math.sin(lift))
   }
 
   function applyView() {
@@ -55,9 +109,8 @@ export function createStage(canvas) {
     const distanceForWidth = view.width / 2 / (HALF_VERTICAL_TANGENT * aspect)
     const distance = Math.max(distanceForHeight, distanceForWidth)
     camera.aspect = aspect
-    camera.position
-      .copy(view.target)
-      .addScaledVector(view.direction.clone().normalize(), distance)
+    camera.up.copy(view.upward)
+    camera.position.copy(view.target).addScaledVector(turnedDirection(), distance)
     camera.lookAt(view.target)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
@@ -65,24 +118,51 @@ export function createStage(canvas) {
     visibleSize.width = visibleSize.height * aspect
   }
 
-  function frameAround(points, direction, { top = 0, bottom = 0, side = 0 } = {}) {
-    const target = points.reduce((sum, point) => sum.add(point), new THREE.Vector3()).divideScalar(points.length)
-    const sideways = new THREE.Vector3()
-    const upward = new THREE.Vector3()
-    let size = Math.max(...points.map((point) => point.distanceTo(target) * 2), SMALLEST_FRAMED_SIZE)
-    for (let pass = 0; pass < FRAMING_PASSES; pass++) {
-      fitView({ target: target.clone(), direction, width: size, height: size })
-      const seen = new THREE.Box3().setFromPoints(points.map((point) => point.clone().project(camera)))
-      const widthShare = (seen.max.x - seen.min.x) / 2 / (1 - side * 2)
-      const heightShare = (seen.max.y - seen.min.y) / 2 / (1 - top - bottom)
-      sideways.setFromMatrixColumn(camera.matrixWorld, 0)
-      upward.setFromMatrixColumn(camera.matrixWorld, 1)
-      target
-        .addScaledVector(sideways, ((seen.max.x + seen.min.x) / 2) * (visibleSize.width / 2))
-        .addScaledVector(upward, ((seen.max.y + seen.min.y) / 2 + top - bottom) * (visibleSize.height / 2))
-      size *= Math.max(widthShare, heightShare)
+  function frameAround(points, direction, { top = 0, bottom = 0, side = 0, upward = WORLD_UP } = {}) {
+    if (points.length === 0) return
+    framing = { points, direction, bands: { top, bottom, side, upward } }
+    setView({ target: new THREE.Vector3(), direction, upward, width: SMALLEST_FRAMED_SIZE, height: SMALLEST_FRAMED_SIZE })
+    const screenRight = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0)
+    const screenUp = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1)
+    const towardCamera = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 2)
+    const sideSlope = HALF_VERTICAL_TANGENT * aspectRatio() * (1 - side * 2)
+    const topSlope = HALF_VERTICAL_TANGENT * (1 - top * 2)
+    const bottomSlope = HALF_VERTICAL_TANGENT * (1 - bottom * 2)
+    const reach = { right: -Infinity, left: -Infinity, top: -Infinity, bottom: -Infinity }
+    let depthSum = 0
+    for (const point of points) {
+      const across = point.dot(screenRight)
+      const above = point.dot(screenUp)
+      const depth = point.dot(towardCamera)
+      reach.right = Math.max(reach.right, across + sideSlope * depth)
+      reach.left = Math.max(reach.left, -across + sideSlope * depth)
+      reach.top = Math.max(reach.top, above + topSlope * depth)
+      reach.bottom = Math.max(reach.bottom, -above + bottomSlope * depth)
+      depthSum += depth
     }
-    fitView({ target, direction, width: size, height: size })
+    const middleDepth = depthSum / points.length
+    const cameraDepth = Math.max(
+      (reach.right + reach.left) / (sideSlope * 2),
+      (reach.top + reach.bottom) / (topSlope + bottomSlope),
+      middleDepth + SMALLEST_FRAMED_SIZE / 2 / HALF_VERTICAL_TANGENT,
+    )
+    const cameraAcross = (reach.right - reach.left) / 2
+    const cameraAbove = (reach.top - topSlope * cameraDepth + bottomSlope * cameraDepth - reach.bottom) / 2
+    const height = (cameraDepth - middleDepth) * HALF_VERTICAL_TANGENT * 2
+    const target = new THREE.Vector3()
+      .addScaledVector(screenRight, cameraAcross)
+      .addScaledVector(screenUp, cameraAbove)
+      .addScaledVector(towardCamera, middleDepth)
+    setView({ target, width: height * aspectRatio(), height })
+  }
+
+  function viewDistance() {
+    return camera.position.distanceTo(view.target)
+  }
+
+  function showTurnedView() {
+    if (framing) frameAround(framing.points, framing.direction, framing.bands)
+    else applyView()
   }
 
   function resize() {
@@ -98,9 +178,42 @@ export function createStage(canvas) {
     )
     raycaster.setFromCamera(pointer, camera)
     const hits = raycaster.intersectObjects([...tapHandlers.keys()], true)
-    if (hits.length === 0) return
+    if (hits.length === 0) {
+      startTurning(event)
+      return
+    }
     const tapped = findTappableAncestor(hits[0].object)
     tapHandlers.get(tapped)?.(tapped)
+  }
+
+  function startTurning(event) {
+    if (turning.pointerId !== null) return
+    turning.pointerId = event.pointerId
+    turning.lastX = event.clientX
+    turning.lastY = event.clientY
+    turning.travelled = 0
+    canvas.setPointerCapture?.(event.pointerId)
+  }
+
+  function stopTurning() {
+    turning.pointerId = null
+  }
+
+  function handlePointerMove(event) {
+    if (event.pointerId !== turning.pointerId) return
+    const acrossPixels = event.clientX - turning.lastX
+    const downPixels = event.clientY - turning.lastY
+    turning.lastX = event.clientX
+    turning.lastY = event.clientY
+    turning.travelled += Math.abs(acrossPixels) + Math.abs(downPixels)
+    if (turning.travelled < TURN_START_PIXELS) return
+    turning.around -= acrossPixels * TURN_PER_PIXEL
+    turning.lift += downPixels * LIFT_PER_PIXEL
+    showTurnedView()
+  }
+
+  function handlePointerEnd(event) {
+    if (event.pointerId === turning.pointerId) stopTurning()
   }
 
   function findTappableAncestor(object) {
@@ -174,7 +287,7 @@ export function createStage(canvas) {
     disposed = true
     disposeHandlers.forEach((handler) => handler())
     disposeHandlers.clear()
-    canvas.removeEventListener('pointerdown', handlePointerDown)
+    for (const [eventName, listener] of Object.entries(pointerListeners)) canvas.removeEventListener(eventName, listener)
     scene.traverse(releaseGraphicsMemory)
     tapHandlers.clear()
     frameHandlers.clear()
@@ -192,7 +305,12 @@ export function createStage(canvas) {
     visibleSize,
     isPortrait,
     fitView,
+    measureView,
+    viewDistance,
     frameAround,
+    lights: { sky: skyLight, sun: sunLight },
+    tintBounceLight,
+    stopTurning,
     resize,
     makeTappable,
     removeTappable,
@@ -205,6 +323,12 @@ export function createStage(canvas) {
     discard,
     dispose,
   }
+}
+
+export function boxCorners([lowX, lowY, lowZ], [highX, highY, highZ]) {
+  return [lowX, highX].flatMap((x) =>
+    [lowY, highY].flatMap((y) => [lowZ, highZ].map((z) => new THREE.Vector3(x, y, z))),
+  )
 }
 
 function buildHitSphere({ radius, height = 0 }) {

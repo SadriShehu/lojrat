@@ -35,6 +35,19 @@ function buildStarOutline() {
 
 export const shapeIds = Object.keys(outlineBuilders)
 
+export function createChubbyShapeGeometry(shapeId) {
+  const geometry = new THREE.ExtrudeGeometry(outlineBuilders[shapeId](), {
+    depth: 0.2,
+    bevelEnabled: true,
+    bevelThickness: 0.07,
+    bevelSize: 0.06,
+    bevelSegments: 5,
+    curveSegments: 24,
+  })
+  geometry.center()
+  return geometry
+}
+
 export function createShapeGeometry(shapeId, depth = 0.25) {
   const geometry = new THREE.ExtrudeGeometry(outlineBuilders[shapeId](), {
     depth,

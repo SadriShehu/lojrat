@@ -1,38 +1,41 @@
 import * as THREE from 'three'
 import './styles.css'
 import { startBalloons } from './games/balloons.js'
+import { startCastle } from './games/castle.js'
+import { startCollection } from './games/collection.js'
 import { startFarm } from './games/farm.js'
 import { startFeed } from './games/feed.js'
 import { startLetters } from './games/letters.js'
 import { startMaze } from './games/maze.js'
+import { startMenu } from './games/menu.js'
 import { startMemory } from './games/memory.js'
 import { startNumbers } from './games/numbers.js'
 import { startPuzzle } from './games/puzzle.js'
 import { startTrain } from './games/train.js'
 import { loadRecordedClipList, stopSpeech, unlockAudio } from './kit/audio.js'
+import { showGuide } from './kit/mascot.js'
 import { objectPictureAddress } from './kit/objects.js'
 import { createStage } from './kit/stage.js'
-import { galleryTitle, gameTitles } from './strings.js'
+import { collectionTitle, galleryTitle, gameTitles } from './strings.js'
 
 const MAXIMUM_PIXEL_RATIO = 2
 const LONGEST_FRAME_SECONDS = 0.1
 const TITLE_PICTURE = './ui/title.webp'
-const MENU_WIDE_PICTURE = './ui/menu-wide.webp'
-const MENU_TALL_PICTURE = './ui/menu-tall.webp'
 const ROUND_PLATE_PICTURE = './ui/roundPlate.webp'
-const COVER_FOLDER = './ui/covers'
-const LOGO_FOLDER = './ui/logos'
+const GREETING_SECONDS = 2.6
 
-const games = [
-  { id: 'farm', cardColor: '#58b947', start: startFarm },
-  { id: 'balloons', cardColor: '#3d9be9', start: startBalloons },
-  { id: 'feed', cardColor: '#f2913d', start: startFeed },
-  { id: 'train', cardColor: '#a35fd0', start: startTrain },
-  { id: 'letters', cardColor: '#e2557b', start: startLetters },
-  { id: 'numbers', cardColor: '#17a2a2', start: startNumbers },
-  { id: 'maze', cardColor: '#8a6d3b', start: startMaze },
-  { id: 'puzzle', cardColor: '#5b6ee1', start: startPuzzle },
-  { id: 'memory', cardColor: '#d9483b', start: startMemory },
+const places = [
+  { id: 'farm', title: gameTitles.farm, start: startFarm },
+  { id: 'balloons', title: gameTitles.balloons, start: startBalloons },
+  { id: 'feed', title: gameTitles.feed, start: startFeed },
+  { id: 'train', title: gameTitles.train, start: startTrain },
+  { id: 'letters', title: gameTitles.letters, start: startLetters },
+  { id: 'numbers', title: gameTitles.numbers, start: startNumbers },
+  { id: 'maze', title: gameTitles.maze, start: startMaze },
+  { id: 'puzzle', title: gameTitles.puzzle, start: startPuzzle },
+  { id: 'memory', title: gameTitles.memory, start: startMemory },
+  { id: 'castle', title: gameTitles.castle, start: startCastle },
+  { id: 'collection', title: collectionTitle, start: startCollection },
 ]
 
 const canvas = document.getElementById('stage-canvas')
@@ -40,22 +43,20 @@ const gallery = document.getElementById('gallery')
 const homeButton = document.getElementById('home-button')
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
 const frameTimer = new THREE.Timer()
-const tallScreen = window.matchMedia('(orientation: portrait)')
 let activeStage = null
 
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAXIMUM_PIXEL_RATIO))
 homeButton.style.backgroundImage = `url(${ROUND_PLATE_PICTURE})`
 homeButton.append(buildPicture(objectPictureAddress('house')))
 buildGallery()
-showMenuPicture()
+openMenu()
 loadRecordedClipList()
 
 for (const gesture of ['pointerdown', 'pointerup', 'touchend', 'click']) {
   document.addEventListener(gesture, unlockAudio)
 }
 document.addEventListener('contextmenu', (event) => event.preventDefault())
-homeButton.addEventListener('click', returnToGallery)
-tallScreen.addEventListener('change', showMenuPicture)
+homeButton.addEventListener('click', returnToMenu)
 new ResizeObserver(matchCanvasSize).observe(canvas)
 
 renderer.setAnimationLoop((timestamp) => {
@@ -69,24 +70,14 @@ renderer.setAnimationLoop((timestamp) => {
 function buildGallery() {
   const cards = document.getElementById('gallery-cards')
   document.getElementById('gallery-title').append(buildPicture(TITLE_PICTURE, galleryTitle))
-  for (const game of games) {
+  for (const place of places) {
     const card = document.createElement('button')
-    const cover = buildPicture(`${COVER_FOLDER}/${game.id}.webp`)
-    const logo = buildPicture(`${LOGO_FOLDER}/${game.id}.webp`)
-    card.className = 'game-card'
-    card.style.setProperty('--card-color', game.cardColor)
-    card.dataset.game = game.id
-    card.setAttribute('aria-label', gameTitles[game.id])
-    cover.className = 'game-card-cover'
-    logo.className = 'game-card-logo'
-    card.append(cover, logo)
-    card.addEventListener('click', () => openGame(game))
+    card.dataset.game = place.id
+    card.setAttribute('aria-label', place.title)
+    card.textContent = place.title
+    card.addEventListener('click', () => openPlace(place.id))
     cards.append(card)
   }
-}
-
-function showMenuPicture() {
-  gallery.style.backgroundImage = `url(${tallScreen.matches ? MENU_TALL_PICTURE : MENU_WIDE_PICTURE})`
 }
 
 function buildPicture(address, description = '') {
@@ -96,19 +87,26 @@ function buildPicture(address, description = '') {
   return picture
 }
 
-function openGame(game) {
+function openMenu() {
+  homeButton.hidden = true
+  gallery.hidden = false
+  activeStage = createStage(canvas)
+  startMenu(activeStage, { placeIds: places.map((place) => place.id), onPick: openPlace })
+}
+
+function openPlace(placeId) {
+  activeStage?.dispose()
   gallery.hidden = true
   homeButton.hidden = false
   activeStage = createStage(canvas)
-  game.start(activeStage)
+  places.find((place) => place.id === placeId).start(activeStage)
+  showGuide(activeStage, 'wave', GREETING_SECONDS)
 }
 
-function returnToGallery() {
+function returnToMenu() {
   activeStage?.dispose()
-  activeStage = null
   stopSpeech()
-  homeButton.hidden = true
-  gallery.hidden = false
+  openMenu()
 }
 
 function matchCanvasSize() {

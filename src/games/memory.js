@@ -2,13 +2,16 @@ import * as THREE from 'three'
 import { animalIds, animalPictureAddress } from '../kit/animals.js'
 import { playSound, say } from '../kit/audio.js'
 import { showCaption } from '../kit/caption.js'
+import { collectAnimal } from '../kit/collection.js'
 import { hop, scaleTo, wobble, easeInQuad, easeOutCubic } from '../kit/motions.js'
 import { objectPictureAddress } from '../kit/objects.js'
 import { brightColors } from '../kit/palette.js'
 import { part, pickRandomExcept, shuffled } from '../kit/parts.js'
 import { createPictureTexture, loadPicture } from '../kit/pictures.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
-import { paintBackdrop, paintSky } from '../kit/scenery.js'
+import { buildProps, keepViewClear } from '../kit/props.js'
+import { buildRoom, RUG_TOP } from '../kit/rooms.js'
+import { paintSky } from '../kit/scenery.js'
 import { createShadeMaker } from '../kit/shade.js'
 import { createShapeGeometry } from '../kit/shapes.js'
 import { burstStars } from '../kit/stars.js'
@@ -32,7 +35,48 @@ const PORTRAIT_VIEW = { width: 6.6, height: 9 }
 const LANDSCAPE_TOP_RESERVE = 0.14
 const PORTRAIT_TOP_RESERVE = 0.19
 const EDGE_MARGIN = 0.2
-const VIEW_DIRECTION = new THREE.Vector3(0, -0.7, 1)
+const VIEW_DIRECTION = new THREE.Vector3(0, -0.8, 1)
+const ROOM_SHIFT = 6.5
+const SIDE_ROOM = 1.5
+const BOARD_UP = new THREE.Vector3(0, 0, 1)
+const ROOM = {
+  wallColors: ['#f6dcc6', '#f9ead4'],
+  accentColor: '#e9865f',
+  rug: { color: '#f0c9a0', width: 14.5, depth: 11.5, z: -ROOM_SHIFT },
+  walls: {
+    back: [
+      { id: 'window', height: 4.4, x: -6, lift: 3 },
+      { id: 'window', height: 4.4, x: 6, lift: 3 },
+      { picture: './ui/covers/memory.webp', width: 4.4, x: 0, lift: 5.4 },
+      { flags: { fromX: -13.5, toX: 13.5 }, lift: 9.2 },
+      { id: 'bookshelf', height: 3.2, x: 0, z: 0.9 },
+      { id: 'plant', height: 2.5, x: 13.6, z: 1.3 },
+      { id: 'toyChest', height: 2.3, x: -12.4, z: 1.5, turnDegrees: 15 },
+    ],
+    left: [
+      { id: 'door', height: 7.4, x: 7 },
+      { id: 'rockingHorse', height: 2.8, x: -3, z: 2.4, turnDegrees: 180 },
+    ],
+    right: [
+      { id: 'window', height: 4.4, x: -2, lift: 3 },
+      { id: 'kidsTable', height: 1.8, x: 5, z: 3.2 },
+    ],
+    front: [
+      { id: 'window', height: 4.4, x: -7, lift: 3 },
+      { id: 'window', height: 4.4, x: 7, lift: 3 },
+    ],
+  },
+}
+const sideToys = [
+  { id: 'teddy', height: 1.9, side: -1, y: RUG_TOP, z: -ROOM_SHIFT - 0.6, turnDegrees: 50 },
+  { id: 'rocket', height: 2.3, side: 1, y: RUG_TOP, z: -ROOM_SHIFT + 0.1 },
+  { id: 'toyCar', height: 1, side: 1, y: RUG_TOP, z: -ROOM_SHIFT + 2.2, turnDegrees: -65 },
+  { id: 'abacus', height: 1.45, side: -1, y: RUG_TOP, z: -ROOM_SHIFT + 2.3, turnDegrees: 75 },
+]
+const SIDE_TOY_REACH = 0.8
+const SIDE_TOY_CORRIDOR_SHARE = 0.75
+const TOY_SHADE = { color: '#4a3324', strength: 0.36 }
+const ROOM_DROP = 0.2
 const VIEW_BOTTOM_SHARE = 0.03
 const VIEW_SIDE_SHARE = 0.02
 const HOP_ROOM = 0.3
@@ -58,24 +102,28 @@ const PICTURE_HEIGHT = CARD_HEIGHT - PICTURE_MARGIN * 2
 
 const DEAL_STEP_SECONDS = 0.07
 const FLIP_SECONDS = 0.35
-const WRONG_PAIR_SECONDS = 0.7
+const WRONG_PAIR_SECONDS = 1.5
 const PAIR_SECONDS = 1.5
 const PRAISE_SECONDS = 1.6
 const STARS_DEPTH = 1
 
 const levels = [
-  { pairCount: 2, lookSeconds: 2.5 },
+  { pairCount: 2, lookSeconds: 4 },
+  { pairCount: 3, lookSeconds: 4 },
   { pairCount: 3, lookSeconds: 2.5 },
-  { pairCount: 4, lookSeconds: 2 },
-  { pairCount: 5, lookSeconds: 0 },
-  { pairCount: 6, lookSeconds: 0 },
-  { pairCount: 8, lookSeconds: 0 },
+  { pairCount: 4, lookSeconds: 4 },
+  { pairCount: 4, lookSeconds: 2.5 },
+  { pairCount: 4, lookSeconds: 0 },
 ].slice(0, highestGameLevel)
 
 const cardBackColors = [brightColors.blue, brightColors.green, brightColors.pink, '#a35fd0']
 
 export function startMemory(stage) {
   const buildShade = createShadeMaker(RUG_SHADE)
+  const toys = buildProps(
+    sideToys.map(({ side, ...toy }) => toy),
+    createShadeMaker(TOY_SHADE),
+  )
   const progress = createProgress({ highestLevel: levels.length, pointsPerLevel: POINTS_PER_LEVEL })
   let cards = []
   let firstCard = null
@@ -84,45 +132,56 @@ export function startMemory(stage) {
   let boardAnimalIds = []
   let backColor = null
 
-  paintSky(stage)
-  paintBackdrop(stage, 'rug')
+  paintSky(stage, { isIndoors: true })
+  stage.root.add(buildFloor())
   stage.onResize(layoutBoard)
   layoutBoard()
   dealBoard()
 
+  function buildFloor() {
+    const room = buildRoom(stage, ROOM)
+    room.add(toys)
+    room.rotation.x = Math.PI / 2
+    room.position.set(0, -ROOM_SHIFT, -ROOM_DROP)
+    keepViewClear(stage, toys.children, SIDE_TOY_CORRIDOR_SHARE)
+    return room
+  }
+
   function layoutBoard() {
     const portrait = stage.isPortrait()
-    stage.fitView({
-      target: new THREE.Vector3(0, 0, 0),
-      direction: new THREE.Vector3(0, 0, 1),
-      ...(portrait ? PORTRAIT_VIEW : LANDSCAPE_VIEW),
-    })
-    const { width, height } = stage.visibleSize
-    const top = height / 2 - height * (portrait ? PORTRAIT_TOP_RESERVE : LANDSCAPE_TOP_RESERVE)
-    const bottom = -height / 2 + EDGE_MARGIN
-    const { columns, rows, scale } = chooseGrid(cards.length, width - EDGE_MARGIN * 2, top - bottom)
+    const topShare = portrait ? PORTRAIT_TOP_RESERVE : LANDSCAPE_TOP_RESERVE
+    const { width, height } = stage.measureView(portrait ? PORTRAIT_VIEW : LANDSCAPE_VIEW)
+    const { columns, rows, scale } = chooseGrid(cards.length, width - EDGE_MARGIN * 2, height * (1 - topShare) - EDGE_MARGIN)
 
     cards.forEach(({ holder }, index) => {
       const row = Math.floor(index / columns)
       const column = index - row * columns
       holder.position.set(
         (column - (columns - 1) / 2) * (CARD_WIDTH + CARD_GAP) * scale,
-        (top + bottom) / 2 + ((rows - 1) / 2 - row) * (CARD_HEIGHT + CARD_GAP) * scale,
+        ((rows - 1) / 2 - row) * (CARD_HEIGHT + CARD_GAP) * scale,
         0,
       )
       holder.scale.setScalar(scale)
     })
-    frameBoard({ columns, rows, scale, middle: (top + bottom) / 2 }, portrait ? PORTRAIT_TOP_RESERVE : LANDSCAPE_TOP_RESERVE)
+    frameBoard({ columns, rows, scale }, topShare)
   }
 
-  function frameBoard({ columns, rows, scale, middle }, topShare) {
-    const halfWidth = (columns * (CARD_WIDTH + CARD_GAP) * scale) / 2
+  function frameBoard({ columns, rows, scale }, topShare) {
+    const halfWidth = (columns * (CARD_WIDTH + CARD_GAP) * scale) / 2 + SIDE_ROOM
     const halfHeight = (rows * (CARD_HEIGHT + CARD_GAP) * scale) / 2
+    toys.children.forEach((toy, index) => {
+      toy.position.x = sideToys[index].side * (halfWidth - SIDE_ROOM + SIDE_TOY_REACH)
+    })
     const corners = [-1, 1].flatMap((side) => [
-      new THREE.Vector3(side * halfWidth, middle - halfHeight, 0),
-      new THREE.Vector3(side * halfWidth, middle + halfHeight + HOP_ROOM, 0),
+      new THREE.Vector3(side * halfWidth, -halfHeight, 0),
+      new THREE.Vector3(side * halfWidth, halfHeight + HOP_ROOM, 0),
     ])
-    stage.frameAround(corners, VIEW_DIRECTION, { top: topShare, bottom: VIEW_BOTTOM_SHARE, side: VIEW_SIDE_SHARE })
+    stage.frameAround(corners, VIEW_DIRECTION, {
+      top: topShare,
+      bottom: VIEW_BOTTOM_SHARE,
+      side: VIEW_SIDE_SHARE,
+      upward: BOARD_UP,
+    })
   }
 
   function chooseAnimalIds(pairCount) {
@@ -224,6 +283,7 @@ export function startMemory(stage) {
     const { animalId } = pair[0].userData
     pairsLeft -= 1
     progress.reward()
+    collectAnimal(animalId)
     playSound('chime')
     playSound(animalId)
     showCaption({ picture: animalPictureAddress(animalId), text: pairCaption(animalId) })

@@ -1,13 +1,16 @@
 import * as THREE from 'three'
-import { createPictureTexture, loadPicture, pictureSizeInPixels } from './pictures.js'
+import { buildFigure } from './figures.js'
+import { loadModel } from './models.js'
+import { loadPicture } from './pictures.js'
 import { shadeUnder } from './shade.js'
 
 const PICTURE_FOLDER = './animals'
-const EIGHTH_TURN = Math.PI / 4
-const POSE_HOLD = 0.08
+const MODEL_FOLDER = './models'
 const MOUTH_HEIGHT_SHARE = 0.5
+const MOUTH_REACH_SHARE = 0.4
 const SHADE_WIDTH_SHARE = 0.8
 const SHADE_DEPTH_SHARE = 0.46
+const BREATH = { speed: 0.0022, depth: 0.018 }
 
 const animalDesigns = {
   cow: { height: 2.2, size: 1 },
@@ -29,80 +32,79 @@ const animalDesigns = {
 }
 
 export const animalIds = Object.keys(animalDesigns)
-export const animalPoses = ['front', 'frontSide', 'side', 'backSide', 'back']
-
-const facing = new THREE.Vector3()
-const towardViewer = new THREE.Vector3()
 
 for (const animalId of animalIds) {
-  animalPoses.forEach((pose) => loadPicture(animalPictureAddress(animalId, pose)))
+  loadPicture(animalPictureAddress(animalId))
+  loadModel(animalModelAddress(animalId))
 }
 
-export function animalPictureAddress(animalId, pose = 'side') {
-  return `${PICTURE_FOLDER}/${animalId}-${pose}.webp`
+export function animalPictureAddress(animalId) {
+  return `${PICTURE_FOLDER}/${animalId}.webp`
+}
+
+function animalModelAddress(animalId) {
+  return `${MODEL_FOLDER}/${animalId}.glb`
+}
+
+function happyModelAddress(animalId) {
+  return `${MODEL_FOLDER}/${animalId}-happy.glb`
+}
+
+function buildHappyBody(animalId, height) {
+  const happyBody = new THREE.Group()
+  happyBody.visible = false
+  loadModel(happyModelAddress(animalId)).then((model) => {
+    if (!model) return
+    const body = model.clone()
+    body.scale.setScalar(height)
+    happyBody.add(body)
+  })
+  return happyBody
+}
+
+export function whenAnimalLoads(animalId) {
+  return loadModel(animalModelAddress(animalId))
 }
 
 export function buildAnimal(animalId) {
   const { height, size } = animalDesigns[animalId]
-  const animal = new THREE.Group()
+  const animal = buildFigure({
+    modelAddress: animalModelAddress(animalId),
+    pictureAddress: animalPictureAddress(animalId),
+    height,
+  })
   const mouth = new THREE.Object3D()
-  const textures = {}
-  const material = new THREE.SpriteMaterial({ map: textureOf('side'), alphaTest: 0.02 })
-  const picture = new THREE.Sprite(material)
-  let shownStep = null
+  const happyBody = buildHappyBody(animalId, height)
 
-  function textureOf(pose) {
-    textures[pose] ??= createPictureTexture(animalPictureAddress(animalId, pose))
-    return textures[pose]
-  }
-
-  function showPose(pose, isMirrored) {
-    const pixels = pictureSizeInPixels(animalPictureAddress(animalId, pose))
-    if (!pixels) return
-    const texture = textureOf(pose)
-    const unitsPerPixel = height / pixels.contentHeight
-    const width = pixels.width * unitsPerPixel
-    const tall = pixels.height * unitsPerPixel
-    texture.repeat.x = isMirrored ? -1 : 1
-    texture.offset.x = isMirrored ? 1 : 0
-    material.map = texture
-    if (picture.scale.x === width && picture.scale.y === tall) return
-    picture.scale.set(width, tall, 1)
-    picture.updateMatrixWorld(true)
-  }
-
-  picture.scale.set(height, height, 1)
-  picture.position.y = height / 2
-  picture.onBeforeRender = (renderer, scene, camera) => {
-    const { step, isMirrored } = turnSeenBy(camera, animal, shownStep)
-    shownStep = step
-    showPose(animalPoses[step], isMirrored && step > 0 && step < animalPoses.length - 1)
-    material.rotation = animal.rotation.z
-  }
-  material.addEventListener('dispose', () => Object.values(textures).forEach((texture) => texture.dispose()))
-
-  mouth.position.y = height * MOUTH_HEIGHT_SHARE
-  animal.add(picture, mouth)
+  mouth.position.set(0, height * MOUTH_HEIGHT_SHARE, height * MOUTH_REACH_SHARE)
+  animal.add(mouth, happyBody)
   shadeUnder(animal, height * SHADE_WIDTH_SHARE, height * SHADE_DEPTH_SHARE)
   animal.userData.mouth = mouth
+  animal.userData.happyBody = happyBody
+  animal.userData.shade.onBeforeRender = () => breathe(animal)
   animal.userData.size = size
   animal.userData.height = height
   animal.userData.animalId = animalId
   return animal
 }
 
-export function mouthPositionOf(animal) {
-  return animal.userData.mouth.getWorldPosition(new THREE.Vector3())
+function breathe(animal) {
+  const { mouth, shade } = animal.userData
+  const swell = 1 + Math.sin(performance.now() * BREATH.speed + animal.id) * BREATH.depth
+  for (const piece of animal.children) {
+    if (piece !== mouth && piece !== shade) piece.scale.y = piece.scale.x * swell
+  }
 }
 
-function turnSeenBy(camera, animal, shownStep) {
-  facing.set(0, 0, 1).transformDirection(animal.matrixWorld)
-  towardViewer.setFromMatrixColumn(camera.matrixWorld, 2)
-  const turn = Math.atan2(
-    facing.x * towardViewer.z - facing.z * towardViewer.x,
-    facing.x * towardViewer.x + facing.z * towardViewer.z,
-  )
-  const steps = Math.abs(turn) / EIGHTH_TURN
-  const staysOnShownStep = shownStep !== null && Math.abs(steps - shownStep) < 0.5 + POSE_HOLD
-  return { step: staysOnShownStep ? shownStep : Math.round(steps), isMirrored: turn < 0 }
+export function showHappy(animal, isHappy) {
+  const { happyBody, mouth, shade } = animal.userData
+  if (happyBody.children.length === 0) return
+  for (const piece of animal.children) {
+    if (piece === mouth || piece === shade) continue
+    piece.visible = piece === happyBody ? isHappy : !isHappy
+  }
+}
+
+export function mouthPositionOf(animal) {
+  return animal.userData.mouth.getWorldPosition(new THREE.Vector3())
 }

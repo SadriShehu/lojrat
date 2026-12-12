@@ -2,12 +2,16 @@ import * as THREE from 'three'
 import { animalIds, animalPictureAddress, buildAnimal } from '../kit/animals.js'
 import { playSound, say } from '../kit/audio.js'
 import { showCaption } from '../kit/caption.js'
+import { createHelper } from '../kit/hints.js'
 import { hop, scaleTo, wobble, easeInQuad } from '../kit/motions.js'
 import { buildObject, objectPictureAddress } from '../kit/objects.js'
 import { part, cylinder, pickRandom, shuffled } from '../kit/parts.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
-import { paintBackdrop, paintSky } from '../kit/scenery.js'
+import { prepareGrowth } from '../kit/props.js'
+import { buildRoom, RUG_TOP } from '../kit/rooms.js'
+import { paintSky } from '../kit/scenery.js'
 import { createShadeMaker } from '../kit/shade.js'
+import { boxCorners } from '../kit/stage.js'
 import { burstStars } from '../kit/stars.js'
 import { buildGlyphTile } from '../kit/tiles.js'
 import {
@@ -31,11 +35,11 @@ const levels = [
 const FIRST_LETTER_OF_FIGURE = 'firstLetterOfFigure'
 const FIND_THE_LETTER = 'findTheLetter'
 const questionKinds = [FIRST_LETTER_OF_FIGURE, FIND_THE_LETTER]
+const MATCHING_ONLY_LEVELS = 2
+const ASK_AGAIN_SECONDS = 0.7
 const LONGEST_RUN_OF_ONE_KIND = 2
 
 const POINTS_PER_LEVEL = 5
-const EASY_TILE_COUNT = 3
-const HARD_TILE_COUNT = 4
 const TILE_SPACING = 1.75
 const TILE_HIT_RADIUS = 0.85
 const PRAISE_SECONDS = 1.8
@@ -43,35 +47,77 @@ const HIDDEN_SCALE = 0.001
 const SHOWPIECE_HIT_AREA = { radius: 1.1, height: 0.9 }
 const TURNTABLE_SWAY_SPEED = 1.3
 const TURNTABLE_SWAY_ANGLE = 0.62
+const TURNTABLE_SPIN_SPEED = 0.9
 const SAMPLE_TILE_COLOR = '#ffffff'
 const SAMPLE_GLYPH_COLOR = '#33415c'
 const SAMPLE_TILE_SCALE = 1.15
 const SAMPLE_TILE_HEIGHT = 0.95
-const ROOM_ZOOM = { wide: 1.15, tall: 1.2 }
+const ROOM = {
+  wallColors: ['#f8ccd5', '#cfe4ef'],
+  accentColor: '#f29bb2',
+  rug: { color: '#f2b7c5', radius: 7 },
+  walls: {
+    back: [
+      { id: 'window', height: 4.4, x: -5.6, lift: 3 },
+      { id: 'window', height: 4.4, x: 5.6, lift: 3 },
+      { picture: './ui/covers/letters.webp', width: 4.4, x: 0, lift: 5.4 },
+      { flags: { fromX: -13.5, toX: 13.5 }, lift: 9.2 },
+      { id: 'bookshelf', height: 3.2, x: 10.6, z: 0.9 },
+      { id: 'plant', height: 2.5, x: 13.6, z: 1.3 },
+      { id: 'toyChest', height: 2.3, x: -12.6, z: 1.5, turnDegrees: 15 },
+      { id: 'easel', height: 3.7, x: -9, z: 3.3, turnDegrees: 25 },
+    ],
+    left: [
+      { id: 'door', height: 7.4, x: 7 },
+      { picture: './ui/covers/farm.webp', width: 4.2, x: -2, lift: 5.6 },
+      { id: 'rockingHorse', height: 2.8, x: -2.5, z: 2.4, turnDegrees: 180 },
+    ],
+    right: [
+      { id: 'window', height: 4.4, x: -2, lift: 3 },
+      { picture: './ui/covers/train.webp', width: 4.2, x: 7, lift: 5.6 },
+      { id: 'kidsTable', height: 1.8, x: 4.5, z: 3.2 },
+      { id: 'plant', height: 2.3, x: -12.8, z: 1.3 },
+    ],
+    front: [
+      { id: 'window', height: 4.4, x: -7, lift: 3 },
+      { id: 'window', height: 4.4, x: 7, lift: 3 },
+      { picture: './ui/covers/balloons.webp', width: 4.6, x: 0, lift: 5.6 },
+    ],
+  },
+  toys: [
+    { id: 'teddy', height: 1.8, x: -9.4, z: 1.2, turnDegrees: 35 },
+    { id: 'rocket', height: 2.4, x: 9.6, z: -0.6 },
+    { id: 'toyCar', height: 1, x: 9, z: 5.6, turnDegrees: -50 },
+  ],
+  blocks: { x: -9.6, z: -5.8, colors: ['#f6c453', '#8fd0c8', '#f29bb2', '#9db8f0'] },
+}
 const ROOM_SHADE = { color: '#4a2a32', strength: 0.42 }
+const growingToys = [
+  { id: 'plant', height: 2.2, x: -13.4, z: 6.5 },
+  { id: 'toyCar', height: 1, x: -8.4, z: 8.4, turnDegrees: 70 },
+  { id: 'abacus', height: 2, x: 12.6, z: 7.2, turnDegrees: -50 },
+  { id: 'hotAirBalloon', height: 2.4, x: -12, z: -9.6 },
+  { id: 'teddy', height: 1.6, x: 11.6, z: 9.6, turnDegrees: -40 },
+]
 const PEDESTAL_THICKNESS = 0.14
-const PEDESTAL_SHADE = { width: 3.8, depth: 3.6 }
-const TILE_SHADE = { width: 2.1, depth: 2.2, drop: 0.7 }
+const PEDESTAL_DEPTH = -1.7
+const PEDESTAL_SCALE = 1.15
+const PEDESTAL_SHADE = { width: 3.4, depth: 3.2 }
+const FIGURE_ROOM = { halfWidth: 1.7, halfDepth: 1.5, height: 3.6 }
+const TILE_SHADE = { width: 1.9, depth: 1.9, drop: 0.7 }
+const TILE_SCALE = 1.25
+const TILE_HALF_SIZE = 0.7
+const FIRST_TILE_ROW_DEPTH = 2.3
+const TILE_REACH = 1
+const LONGEST_WIDE_ROW = 4
+const LONGEST_TALL_ROW = 3
+const VIEW_DIRECTION = new THREE.Vector3(0, 0.42, 1)
+const PORTRAIT_TOP_BAND_PIXELS = 165
+const LANDSCAPE_TOP_BAND_PIXELS = 100
+const VIEW_BOTTOM_SHARE = 0.03
+const VIEW_SIDE_SHARE = 0.03
 
 const tileColors = ['#e53935', '#1e88e5', '#43a047', '#fb8c00', '#ec5fa4', '#8e5bd0']
-
-const landscapeLayout = {
-  view: { width: 12, height: 8.6 },
-  figureBaseHeight: 0.3,
-  figureScale: 1.12,
-  boardHeight: -2.5,
-  boardScale: { [EASY_TILE_COUNT]: 1.45, [HARD_TILE_COUNT]: 1.45 },
-  longestTileRow: HARD_TILE_COUNT,
-}
-
-const portraitLayout = {
-  view: { width: 6.6, height: 11 },
-  figureBaseHeight: 0.9,
-  figureScale: 1.45,
-  boardHeight: -3,
-  boardScale: { [EASY_TILE_COUNT]: 1.2, [HARD_TILE_COUNT]: 1.5 },
-  longestTileRow: 3,
-}
 
 const figureBuilders = {
   cow: () => buildAnimal('cow'),
@@ -98,50 +144,61 @@ export function startLetters(stage) {
   const turntable = new THREE.Group()
   const buildShade = createShadeMaker(ROOM_SHADE)
   const progress = createProgress({ highestLevel: levels.length, pointsPerLevel: POINTS_PER_LEVEL })
+  const helper = createHelper(stage)
   let waitingFigures = []
   let lastFigure = null
   let recentKinds = []
   let tiles = []
 
-  paintSky(stage)
-  paintBackdrop(stage, 'room', ROOM_ZOOM)
+  paintSky(stage, { isIndoors: true })
+  prepareGrowth(stage, stage.root, growingToys)
+  pedestal.position.set(0, RUG_TOP + PEDESTAL_THICKNESS * PEDESTAL_SCALE, PEDESTAL_DEPTH)
+  pedestal.scale.setScalar(PEDESTAL_SCALE)
+  board.scale.setScalar(TILE_SCALE)
+  board.position.y = RUG_TOP + TILE_HALF_SIZE * TILE_SCALE
   pedestal.add(
     buildShade(PEDESTAL_SHADE.width, PEDESTAL_SHADE.depth, 0, -PEDESTAL_THICKNESS, 0),
     part(cylinder(1.25, PEDESTAL_THICKNESS), '#fff3c4', { position: [0, -PEDESTAL_THICKNESS / 2, 0] }),
     turntable,
   )
-  stage.root.add(pedestal, board)
+  stage.root.add(buildRoom(stage, ROOM), pedestal, board)
   arrangeScene()
   stage.onResize(arrangeScene)
   stage.onFrame((_, elapsedSeconds) => {
-    turntable.rotation.y = Math.sin(elapsedSeconds * TURNTABLE_SWAY_SPEED) * TURNTABLE_SWAY_ANGLE
+    const showsSolidFigure = turntable.children.some((figure) => figure.userData.isSolid)
+    turntable.rotation.y = showsSolidFigure
+      ? elapsedSeconds * TURNTABLE_SPIN_SPEED
+      : Math.sin(elapsedSeconds * TURNTABLE_SWAY_SPEED) * TURNTABLE_SWAY_ANGLE
   })
   playRound()
 
   function arrangeScene() {
-    const layout = stage.isPortrait() ? portraitLayout : landscapeLayout
-    stage.fitView({
-      target: new THREE.Vector3(0, 0, 0),
-      direction: new THREE.Vector3(0, 0.16, 1),
-      ...layout.view,
-    })
-    pedestal.position.y = layout.figureBaseHeight
-    pedestal.scale.setScalar(layout.figureScale)
-    board.position.y = layout.boardHeight
-    arrangeTiles(layout)
-  }
-
-  function arrangeTiles(layout) {
-    if (tiles.length === 0) return
-    board.scale.setScalar(layout.boardScale[tiles.length])
-    const positions = tileGridPositions(tiles.length, layout.longestTileRow)
+    const portrait = stage.isPortrait()
+    const positions = tileGridPositions(tiles.length, portrait ? LONGEST_TALL_ROW : LONGEST_WIDE_ROW)
     tiles.forEach((tile, index) => {
       tile.position.copy(positions[index])
       delete tile.userData.restingHeight
     })
+    const tileEnds = positions.flatMap((position) =>
+      boxCorners(
+        [(position.x - TILE_REACH) * TILE_SCALE, 0, (position.z - TILE_REACH) * TILE_SCALE],
+        [(position.x + TILE_REACH) * TILE_SCALE, TILE_HALF_SIZE * 2 * TILE_SCALE, (position.z + TILE_REACH) * TILE_SCALE],
+      ),
+    )
+    const figureEnds = boxCorners(
+      [-FIGURE_ROOM.halfWidth, 0, PEDESTAL_DEPTH - FIGURE_ROOM.halfDepth],
+      [FIGURE_ROOM.halfWidth, FIGURE_ROOM.height, PEDESTAL_DEPTH + FIGURE_ROOM.halfDepth],
+    )
+    const topBandPixels = portrait ? PORTRAIT_TOP_BAND_PIXELS : LANDSCAPE_TOP_BAND_PIXELS
+    stage.frameAround([...tileEnds, ...figureEnds], VIEW_DIRECTION, {
+      top: topBandPixels / Math.max(stage.canvas.clientHeight, 1),
+      bottom: VIEW_BOTTOM_SHARE,
+      side: VIEW_SIDE_SHARE,
+    })
   }
 
   function chooseQuestionKind() {
+    if (progress.level <= MATCHING_ONLY_LEVELS) return FIND_THE_LETTER
     const runIsTooLong =
       recentKinds.length === LONGEST_RUN_OF_ONE_KIND && new Set(recentKinds).size === 1
     const kind = runIsTooLong
@@ -178,6 +235,7 @@ export function startLetters(stage) {
     })
     arrangeScene()
     askQuestion()
+    helper.ask({ repeat: askQuestion, showHint: hopCorrectTile })
     stage.makeTappable(showpiece, repeatQuestion, SHOWPIECE_HIT_AREA)
     presentShowpiece()
     tiles.forEach((tile) => scaleTo(stage, tile, 1))
@@ -205,15 +263,27 @@ export function startLetters(stage) {
       askQuestion()
     }
 
+    function hopCorrectTile() {
+      const correctTile = tiles.find((tile) => tile.userData.glyph === figure.letter)
+      if (correctTile) hop(stage, correctTile, { height: 0.45, duration: 0.4 })
+    }
+
+    async function askAgainSoon() {
+      await stage.wait(ASK_AGAIN_SECONDS)
+      if (!solved) askQuestion()
+    }
+
     function handleTileTap(tile) {
       if (solved) return
       if (tile.userData.glyph !== figure.letter) {
-        progress.penalize()
+        helper.miss()
         playSound('nudge')
         wobble(stage, tile)
+        askAgainSoon()
         return
       }
       solved = true
+      helper.done()
       progress.reward()
       celebrate(tile)
     }
@@ -268,8 +338,8 @@ function tileGridPositions(tileCount, longestRow) {
     const column = index % rowLength
     return new THREE.Vector3(
       (column - (rowLength - 1) / 2) * TILE_SPACING,
-      ((rowCount - 1) / 2 - row) * TILE_SPACING,
       0,
+      FIRST_TILE_ROW_DEPTH / TILE_SCALE + row * TILE_SPACING,
     )
   })
 }
