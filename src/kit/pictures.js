@@ -14,6 +14,10 @@ function pictureAt(address) {
   return pictures.get(address)
 }
 
+function isLoaded(image) {
+  return image.complete && image.naturalHeight > 0
+}
+
 export function loadPicture(address) {
   return pictureAt(address).loaded
 }
@@ -22,15 +26,18 @@ export function createPictureTexture(address) {
   const { image, loaded } = pictureAt(address)
   const texture = new THREE.Texture(image)
   texture.colorSpace = THREE.SRGBColorSpace
-  loaded.then(() => {
-    texture.needsUpdate = true
-  })
+  if (isLoaded(image)) texture.needsUpdate = true
+  else {
+    loaded.then(() => {
+      texture.needsUpdate = true
+    })
+  }
   return texture
 }
 
 export function pictureSizeInPixels(address) {
   const { image } = pictureAt(address)
-  if (image.naturalHeight === 0) return null
+  if (!isLoaded(image)) return null
   return {
     width: image.naturalWidth,
     height: image.naturalHeight,

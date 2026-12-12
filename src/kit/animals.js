@@ -57,11 +57,12 @@ export function buildAnimal(animalId) {
   }
 
   function showPose(pose, isMirrored) {
-    const texture = textureOf(pose)
     const pixels = pictureSizeInPixels(animalPictureAddress(animalId, pose))
-    const unitsPerPixel = pixels ? height / pixels.contentHeight : 0
-    const width = pixels ? pixels.width * unitsPerPixel : height
-    const tall = pixels ? pixels.height * unitsPerPixel : height
+    if (!pixels) return
+    const texture = textureOf(pose)
+    const unitsPerPixel = height / pixels.contentHeight
+    const width = pixels.width * unitsPerPixel
+    const tall = pixels.height * unitsPerPixel
     texture.repeat.x = isMirrored ? -1 : 1
     texture.offset.x = isMirrored ? 1 : 0
     material.map = texture
