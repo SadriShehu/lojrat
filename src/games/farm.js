@@ -1,12 +1,27 @@
 import * as THREE from 'three'
-import { animalIds, buildAnimal } from '../kit/animals.js'
+import { animalIds, animalPictureAddress, buildAnimal, showHappy } from '../kit/animals.js'
 import { playSound, say } from '../kit/audio.js'
 import { showCaption } from '../kit/caption.js'
+import { collectAnimal } from '../kit/collection.js'
+import { createHelper } from '../kit/hints.js'
 import { hop, wobble } from '../kit/motions.js'
-import { part, box, cone, pickRandom, pickRandomExcept } from '../kit/parts.js'
+import { buildObject } from '../kit/objects.js'
+import { pickRandom, pickRandomExcept } from '../kit/parts.js'
+import { buildProps, keepViewClear, makePlayful, prepareGrowth } from '../kit/props.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
-import { buildCloud, buildGround, buildSun, buildTree, paintSky } from '../kit/scenery.js'
-import { burstStars } from '../kit/stars.js'
+import {
+  buildBush,
+  buildCloud,
+  buildFence,
+  buildLandscape,
+  buildMeadowPlants,
+  buildPond,
+  buildSun,
+  buildTree,
+  paintSky,
+} from '../kit/scenery.js'
+import { boxCorners } from '../kit/stage.js'
+import { burstStars, floatHearts } from '../kit/stars.js'
 import { animalWords, highestGameLevel, praiseWords } from '../strings.js'
 
 const POINTS_PER_LEVEL = 4
@@ -18,46 +33,112 @@ const GAIT_HEIGHT = 0.1
 const ARRIVAL_DISTANCE = 0.05
 const DESTINATION_ATTEMPTS = 12
 const PERSONAL_SPACE = 2.1
+const BODY_SPACE = 1.5
+const SIDESTEP_SHARE = 0.6
 const LONGEST_WALK_SECONDS = 7
 const CLOUD_SPEED = 0.35
 const CLOUD_WRAP_DISTANCE = 24
+const BARN_HEIGHT = 4.6
+const VIEW_DIRECTION = new THREE.Vector3(0, 0.5, 1)
+const FIELD_EDGE = 1
+const TALLEST_ANIMAL = 2.8
+const PORTRAIT_TOP_BAND_PIXELS = 165
+const LANDSCAPE_TOP_BAND_PIXELS = 100
+const VIEW_BOTTOM_SHARE = 0.02
+const FLOWER_COUNT = 30
+const TURN_TO_VIEWER_SECONDS = 0.25
 
 const levels = [
   { herdSize: 3, walkSpeed: 0.8 },
   { herdSize: 4, walkSpeed: 0.9 },
   { herdSize: 5, walkSpeed: 1.0 },
-  { herdSize: 6, walkSpeed: 1.2 },
-  { herdSize: 7, walkSpeed: 1.4 },
-  { herdSize: 8, walkSpeed: 1.6 },
+  { herdSize: 6, walkSpeed: 1.05 },
+  { herdSize: 7, walkSpeed: 1.1 },
+  { herdSize: 8, walkSpeed: 1.1 },
 ].slice(0, highestGameLevel)
 
 const landscapeField = {
   halfWidth: 5,
   farDepth: -3.4,
   nearDepth: 3.2,
-  view: { width: 11.5, height: 9 },
-  targetDepth: -0.4,
 }
+
+const flowerArea = { minX: -13, maxX: 13, minZ: -5.2, maxZ: 8 }
+const fenceRuns = [
+  [
+    [-17, -1.5],
+    [-17, -5.6],
+    [-2.4, -5.6],
+  ],
+  [
+    [2.4, -5.6],
+    [17, -5.6],
+    [17, -1.5],
+  ],
+]
+const treePlaces = [
+  [-16.5, -9],
+  [15.5, -15],
+]
+const bushPlaces = [
+  [-10, -6.4],
+  [12.5, -6.3],
+  [-11.5, 7.2],
+  [11.5, 7.6],
+]
+const pondPlace = { x: 13.2, z: -10.6, radius: 2.3 }
+const growingProps = [
+  { id: 'sunflower', height: 1.7, x: -10.2, z: -6.3 },
+  { id: 'hayBale', height: 1.1, x: -2.9, z: -6.9, turnDegrees: 40 },
+  { id: 'flowerPot', height: 0.9, x: 7.2, z: -6 },
+  { id: 'mushroom', height: 0.8, x: -8.4, z: 6.2 },
+  { id: 'appleTree', height: 4.2, x: 19, z: -3.6 },
+]
+const farmProps = [
+  { id: 'windmill', height: 8, x: -11.5, z: -13.5, turnDegrees: 25 },
+  { id: 'well', height: 2.5, x: -6.6, z: -8, turnDegrees: 20 },
+  { id: 'tractor', height: 2, x: 8.4, z: -8.4, turnDegrees: -60 },
+  { id: 'hayBale', height: 1.15, x: 4.2, z: -7.1, turnDegrees: 15 },
+  { id: 'hayBale', height: 1.15, x: 5.5, z: -7.6, turnDegrees: 100 },
+  { id: 'hayBale', height: 1.05, x: -3.9, z: -7.3, turnDegrees: 70 },
+  { id: 'appleTree', height: 4.4, x: -15, z: -4 },
+  { id: 'appleTree', height: 4.8, x: 14.6, z: -6.6 },
+  { id: 'pine', height: 6, x: -19, z: -14 },
+  { id: 'pine', height: 5.2, x: 20, z: -10 },
+  { id: 'pine', height: 6.6, x: 6, z: -17 },
+  { id: 'sunflower', height: 1.6, x: -13.4, z: -6.2 },
+  { id: 'sunflower', height: 1.8, x: -12.3, z: -6.3 },
+  { id: 'sunflower', height: 1.5, x: -11.3, z: -6.2 },
+  { id: 'rock', span: 1.6, x: 16.2, z: -9.2, turnDegrees: 80 },
+  { id: 'rock', span: 1.3, x: -9.6, z: 8.6, turnDegrees: 200 },
+  { id: 'mushroom', height: 0.7, x: 9.4, z: 8.8 },
+]
 
 const portraitField = {
   halfWidth: 2.5,
   farDepth: -4.6,
   nearDepth: 4.6,
-  view: { width: 6.8, height: 12 },
-  targetDepth: 1.2,
 }
 
 export function startFarm(stage) {
   const progress = createProgress({ highestLevel: levels.length, pointsPerLevel: POINTS_PER_LEVEL })
   const herd = new Map()
+  const helper = createHelper(stage)
   const clouds = [buildCloud(), buildCloud()]
   let field = landscapeField
   let wantedAnimalId = null
   let lastWantedAnimalId = null
 
   paintSky(stage)
-  stage.root.add(buildGround(), buildBarn())
-  stage.root.add(placed(buildTree(), -8.5, 0, -7.5), placed(buildTree(), 8.5, 0, -8))
+  const scenery = buildProps(farmProps)
+  scenery.add(buildBarn())
+  scenery.add(...treePlaces.map(([x, z]) => placed(buildTree(), x, 0, z)))
+  scenery.add(...bushPlaces.map(([x, z]) => placed(buildBush(1.1), x, 0, z)))
+  keepViewClear(stage, scenery.children)
+  makePlayful(stage, scenery.children)
+  prepareGrowth(stage, scenery, growingProps)
+  stage.root.add(buildLandscape({ stage }), scenery, buildMeadowPlants({ stage, flowerCount: FLOWER_COUNT, area: flowerArea }))
+  stage.root.add(...fenceRuns.map(buildFence), placed(buildPond(pondPlace.radius), pondPlace.x, 0, pondPlace.z))
   stage.root.add(placed(buildSun(), -9, 10, -18))
   stage.root.add(placed(clouds[0], 6, 9, -16), placed(clouds[1], -12, 11, -20))
 
@@ -72,10 +153,12 @@ export function startFarm(stage) {
 
   function frameField() {
     field = stage.isPortrait() ? portraitField : landscapeField
-    stage.fitView({
-      target: new THREE.Vector3(0, 0.6, field.targetDepth),
-      direction: new THREE.Vector3(0, 0.85, 1),
-      ...field.view,
+    const reach = field.halfWidth + FIELD_EDGE
+    const corners = boxCorners([-reach, 0, field.farDepth], [reach, TALLEST_ANIMAL, field.nearDepth + FIELD_EDGE])
+    const topBandPixels = stage.isPortrait() ? PORTRAIT_TOP_BAND_PIXELS : LANDSCAPE_TOP_BAND_PIXELS
+    stage.frameAround(corners, VIEW_DIRECTION, {
+      top: topBandPixels / Math.max(stage.canvas.clientHeight, 1),
+      bottom: VIEW_BOTTOM_SHARE,
     })
   }
 
@@ -169,25 +252,35 @@ export function startFarm(stage) {
   }
 
   function keepAnimalsApart() {
-    const walkers = stayingWalkers().filter((walker) => !walker.isEntering)
+    const walkers = [...herd.values()]
     for (const [index, walker] of walkers.entries()) {
       for (const neighbour of walkers.slice(index + 1)) {
-        pushApart(walker.animal, neighbour.animal)
+        pushApart(walker, neighbour)
       }
     }
   }
 
-  function pushApart(animal, neighbour) {
-    const offsetX = neighbour.position.x - animal.position.x
-    const offsetZ = neighbour.position.z - animal.position.z
+  function isPassingThrough(walker) {
+    return walker.isEntering || walker.isLeaving
+  }
+
+  function pushApart(walker, neighbour) {
+    const offsetX = neighbour.animal.position.x - walker.animal.position.x
+    const offsetZ = neighbour.animal.position.z - walker.animal.position.z
     const distance = Math.hypot(offsetX, offsetZ) || 0.001
-    const neededSpace = (PERSONAL_SPACE * (animal.userData.size + neighbour.userData.size)) / 2
+    const isPassing = isPassingThrough(walker) || isPassingThrough(neighbour)
+    const space = isPassing ? BODY_SPACE : PERSONAL_SPACE
+    const neededSpace = (space * (walker.animal.userData.size + neighbour.animal.userData.size)) / 2
     if (distance >= neededSpace) return
-    const push = (neededSpace - distance) / 2 / distance
-    animal.position.x -= offsetX * push
-    animal.position.z -= offsetZ * push
-    neighbour.position.x += offsetX * push
-    neighbour.position.z += offsetZ * push
+    const overlap = (neededSpace - distance) / distance
+    const sidestep = isPassing ? SIDESTEP_SHARE : 0
+    const pushX = (offsetX - offsetZ * sidestep) * overlap
+    const pushZ = (offsetZ + offsetX * sidestep) * overlap
+    const walkerShare = walker.isBusy ? 0 : neighbour.isBusy ? 1 : 0.5
+    walker.animal.position.x -= pushX * walkerShare
+    walker.animal.position.z -= pushZ * walkerShare
+    neighbour.animal.position.x += pushX * (1 - walkerShare)
+    neighbour.animal.position.z += pushZ * (1 - walkerShare)
   }
 
   function moveWalker(walker, deltaSeconds, elapsedSeconds) {
@@ -236,7 +329,7 @@ export function startFarm(stage) {
     }
     introduceAnimal(walker)
     if (!wantedAnimalId) return
-    progress.penalize()
+    helper.miss()
     playSound('nudge')
     wobble(stage, animal)
     repeatQuestionSoon(wantedAnimalId)
@@ -246,8 +339,21 @@ export function startFarm(stage) {
     const words = animalWords[walker.animalId]
     playSound(walker.animalId)
     say(`animal-${walker.animalId}`)
-    showCaption({ icon: words.emoji, text: `${words.name}! ${words.call}` })
+    showCaption({ picture: animalPictureAddress(walker.animalId), text: `${words.name}! ${words.call}` })
     await hopInPlace(walker, { height: 0.6, duration: 0.45 })
+  }
+
+  function turnToViewer(animal) {
+    const offset = stage.camera.position.clone().sub(animal.position)
+    const heading = Math.atan2(offset.x, offset.z)
+    const firstHeading = animal.rotation.y
+    const turn = Math.atan2(Math.sin(heading - firstHeading), Math.cos(heading - firstHeading))
+    return stage.tween({
+      duration: TURN_TO_VIEWER_SECONDS,
+      update: (progress) => {
+        animal.rotation.y = firstHeading + turn * progress
+      },
+    })
   }
 
   async function hopInPlace(walker, hopShape) {
@@ -259,18 +365,27 @@ export function startFarm(stage) {
   async function celebrateFoundAnimal(walker) {
     const praiseIndex = Math.floor(Math.random() * praiseWords.length)
     wantedAnimalId = null
+    helper.done()
     progress.reward()
+    collectAnimal(walker.animalId)
     playSound('chime')
     playSound(walker.animalId)
     say(`praise-${praiseIndex}`)
     burstStars(stage, walker.animal.position.clone().setY(1.4))
-    showCaption({ icon: animalWords[walker.animalId].emoji, text: praiseWords[praiseIndex] })
-    await hopInPlace(walker, { height: 1.1, duration: 0.6 })
-    await stage.wait(1)
+    showCaption({ picture: animalPictureAddress(walker.animalId), text: praiseWords[praiseIndex] })
+    walker.isBusy = true
+    await turnToViewer(walker.animal)
+    showHappy(walker.animal, true)
+    floatHearts(stage, walker.animal.position.clone().setY(walker.animal.userData.height))
+    await hop(stage, walker.animal, { height: 1.1, duration: 0.55 })
+    await hop(stage, walker.animal, { height: 0.6, duration: 0.4 })
+    await stage.wait(0.9)
+    showHappy(walker.animal, false)
+    walker.isBusy = false
     sendAway(walker)
 
     const newLevel = progress.takeLevelUp()
-    if (newLevel) await announceLevel(stage, newLevel, new THREE.Vector3(0, 2, field.targetDepth))
+    if (newLevel) await announceLevel(stage, newLevel, new THREE.Vector3(0, 2, 0))
     fillHerd()
     askForNextAnimal()
   }
@@ -282,6 +397,12 @@ export function startFarm(stage) {
     wantedAnimalId = pickRandomExcept(candidateIds, lastWantedAnimalId)
     lastWantedAnimalId = wantedAnimalId
     showQuestion()
+    helper.ask({ repeat: showQuestion, showHint: hopWantedAnimal })
+  }
+
+  function hopWantedAnimal() {
+    const wantedWalker = stayingWalkers().find((walker) => walker.animalId === wantedAnimalId && !walker.isBusy)
+    if (wantedWalker) hopInPlace(wantedWalker, { height: 0.5, duration: 0.4 })
   }
 
   async function repeatQuestionSoon(askedAnimalId) {
@@ -292,7 +413,7 @@ export function startFarm(stage) {
   function showQuestion() {
     const words = animalWords[wantedAnimalId]
     say(`find-animal-${wantedAnimalId}`)
-    showCaption({ icon: words.emoji, text: words.question })
+    showCaption({ picture: animalPictureAddress(wantedAnimalId), text: words.question })
   }
 }
 
@@ -302,10 +423,5 @@ function placed(object, x, y, z) {
 }
 
 function buildBarn() {
-  const barn = new THREE.Group()
-  barn.add(part(box(4.4, 2.8, 3), '#d6453d', { position: [0, 1.4, 0] }))
-  barn.add(part(cone(3.6, 1.7, 4), '#7a2b25', { position: [0, 3.65, 0], rotation: [0, Math.PI / 4, 0] }))
-  barn.add(part(box(1.3, 1.8, 0.1), '#fff3d6', { position: [0, 0.9, 1.52] }))
-  barn.position.set(0, 0, -9)
-  return barn
+  return placed(buildObject('barn', { height: BARN_HEIGHT }), 0, 0, -9)
 }

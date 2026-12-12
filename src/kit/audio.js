@@ -2,6 +2,7 @@ import { voiceLines } from '../strings.js'
 import { letterVoiceLines } from '../words/letterWords.js'
 import { countVoiceLines } from '../words/countWords.js'
 import { mazeVoiceLines } from '../words/mazeWords.js'
+import { memoryVoiceLines } from '../words/memoryWords.js'
 import { puzzleVoiceLines } from '../words/puzzleWords.js'
 
 const allVoiceLines = {
@@ -9,6 +10,7 @@ const allVoiceLines = {
   ...letterVoiceLines,
   ...countVoiceLines,
   ...mazeVoiceLines,
+  ...memoryVoiceLines,
   ...puzzleVoiceLines,
 }
 
@@ -24,11 +26,15 @@ const recordedSoundNames = [
   'pig',
   'duck',
   'horse',
-  'rooster',
-  'hen',
-  'elephant',
+  'goat',
+  'rabbit',
+  'mouse',
   'bear',
   'lion',
+  'elephant',
+  'hen',
+  'rooster',
+  'chick',
   'toot',
   'chug',
 ]
@@ -38,7 +44,13 @@ const RECORDED_SOUND_VOLUME = 0.8
 const note = { c5: 523, e5: 659, g5: 784, c6: 1047 }
 
 const soundRecipes = {
-  pop: [{ type: 'triangle', from: 720, to: 110, duration: 0.13, volume: 0.4 }],
+  pop: [
+    { type: 'triangle', from: 920, to: 90, duration: 0.14, volume: 0.45 },
+    { type: 'square', from: 260, to: 60, duration: 0.09, volume: 0.2, lowpass: 1400 },
+    { type: 'sine', from: 1500, to: 2500, duration: 0.16, volume: 0.1, delay: 0.06 },
+    { type: 'sine', from: 2000, to: 3100, duration: 0.2, volume: 0.08, delay: 0.14 },
+    { type: 'sine', from: 2600, to: 3600, duration: 0.24, volume: 0.06, delay: 0.22 },
+  ],
   boing: [{ type: 'sine', from: 230, to: 540, duration: 0.2, volume: 0.25 }],
   nudge: [{ type: 'sine', from: 310, to: 230, duration: 0.16, volume: 0.14 }],
   chime: [

@@ -1,4 +1,4 @@
-export const galleryTitle = 'Luajmë!'
+export const galleryTitle = 'Daba Daba'
 
 export const gameTitles = {
   farm: 'Ferma e kafshëve',
@@ -9,6 +9,8 @@ export const gameTitles = {
   numbers: 'Numrat',
   maze: 'Labirinti',
   puzzle: 'Pazëlli',
+  memory: 'Kujtesa',
+  castle: 'Kush fshihet?',
 }
 
 export const animalWords = {
@@ -73,7 +75,18 @@ export function findColoredShapeText(shapeId, colorId) {
   return `Gjej ${wanted} ${colorAfterNoun[colorId][gender]}!`
 }
 
+export const hideQuestion = 'Kush fshihet?'
+export const hideCall = 'Dëgjo mirë! Kush fshihet në kështjellë?'
+
+export const collectionTitle = 'Koleksioni im'
+export const mysteryAnimalText = 'Gjeje në lojëra!'
+
+export function collectionCountText(foundCount, animalCount) {
+  return `${collectionTitle}: ${foundCount} / ${animalCount}`
+}
+
 export const levelWord = 'Niveli'
+export const levelCheer = 'Bravo, ia dole!'
 export const highestGameLevel = 6
 
 export const numberWords = ['Një!', 'Dy!', 'Tre!', 'Katër!', 'Pesë!']
@@ -85,7 +98,7 @@ export const thanksWord = 'Faleminderit!'
 export const trainCall = 'Çuf, çuf!'
 
 function buildVoiceLines() {
-  const lines = { thanks: thanksWord, train: trainCall }
+  const lines = { thanks: thanksWord, train: trainCall, 'hide-who': hideCall }
   for (const [animalId, words] of Object.entries(animalWords)) {
     lines[`animal-${animalId}`] = `${words.name}! ${words.call}`
     lines[`find-animal-${animalId}`] = words.question
@@ -106,7 +119,7 @@ function buildVoiceLines() {
     }
   }
   for (let levelNumber = 2; levelNumber <= highestGameLevel; levelNumber++) {
-    lines[`level-${levelNumber}`] = `${levelWord} ${levelNumber}!`
+    lines[`level-${levelNumber}`] = `${levelCheer} ${levelWord} ${levelNumber}!`
   }
   numberWords.forEach((word, index) => {
     lines[`number-${index + 1}`] = word

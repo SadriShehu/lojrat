@@ -1,13 +1,17 @@
 import * as THREE from 'three'
-import { buildAnimal } from '../kit/animals.js'
+import { animalIds, animalPictureAddress, buildAnimal } from '../kit/animals.js'
 import { playSound, say } from '../kit/audio.js'
 import { showCaption } from '../kit/caption.js'
+import { createHelper } from '../kit/hints.js'
 import { hop, scaleTo, wobble, easeInQuad } from '../kit/motions.js'
-import { grassColor } from '../kit/palette.js'
-import { part, sphere, box, cone, cylinder, pickRandom, shuffled } from '../kit/parts.js'
+import { buildObject, objectPictureAddress } from '../kit/objects.js'
+import { part, cylinder, pickRandom, shuffled } from '../kit/parts.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
-import { buildCloud, paintSky } from '../kit/scenery.js'
-import { createShapeGeometry } from '../kit/shapes.js'
+import { prepareGrowth } from '../kit/props.js'
+import { buildRoom, RUG_TOP } from '../kit/rooms.js'
+import { paintSky } from '../kit/scenery.js'
+import { createShadeMaker } from '../kit/shade.js'
+import { boxCorners } from '../kit/stage.js'
 import { burstStars } from '../kit/stars.js'
 import { buildGlyphTile } from '../kit/tiles.js'
 import {
@@ -31,46 +35,89 @@ const levels = [
 const FIRST_LETTER_OF_FIGURE = 'firstLetterOfFigure'
 const FIND_THE_LETTER = 'findTheLetter'
 const questionKinds = [FIRST_LETTER_OF_FIGURE, FIND_THE_LETTER]
+const MATCHING_ONLY_LEVELS = 2
+const ASK_AGAIN_SECONDS = 0.7
 const LONGEST_RUN_OF_ONE_KIND = 2
 
 const POINTS_PER_LEVEL = 5
-const EASY_TILE_COUNT = 3
-const HARD_TILE_COUNT = 4
 const TILE_SPACING = 1.75
 const TILE_HIT_RADIUS = 0.85
 const PRAISE_SECONDS = 1.8
 const HIDDEN_SCALE = 0.001
 const SHOWPIECE_HIT_AREA = { radius: 1.1, height: 0.9 }
 const TURNTABLE_SWAY_SPEED = 1.3
-const TURNTABLE_SWAY_ANGLE = 0.4
+const TURNTABLE_SWAY_ANGLE = 0.62
+const TURNTABLE_SPIN_SPEED = 0.9
 const SAMPLE_TILE_COLOR = '#ffffff'
 const SAMPLE_GLYPH_COLOR = '#33415c'
 const SAMPLE_TILE_SCALE = 1.15
 const SAMPLE_TILE_HEIGHT = 0.95
-const BACKDROP_DEPTH = -4
-const MEADOW_HEIGHT = 200
-const MEADOW_DROP_BELOW_FIGURE = MEADOW_HEIGHT / 2 - 0.7
-const DARK = '#2b2b2b'
+const ROOM = {
+  wallColors: ['#f8ccd5', '#cfe4ef'],
+  accentColor: '#f29bb2',
+  rug: { color: '#f2b7c5', radius: 7 },
+  walls: {
+    back: [
+      { id: 'window', height: 4.4, x: -5.6, lift: 3 },
+      { id: 'window', height: 4.4, x: 5.6, lift: 3 },
+      { picture: './ui/covers/letters.webp', width: 4.4, x: 0, lift: 5.4 },
+      { flags: { fromX: -13.5, toX: 13.5 }, lift: 9.2 },
+      { id: 'bookshelf', height: 3.2, x: 10.6, z: 0.9 },
+      { id: 'plant', height: 2.5, x: 13.6, z: 1.3 },
+      { id: 'toyChest', height: 2.3, x: -12.6, z: 1.5, turnDegrees: 15 },
+      { id: 'easel', height: 3.7, x: -9, z: 3.3, turnDegrees: 25 },
+    ],
+    left: [
+      { id: 'door', height: 7.4, x: 7 },
+      { picture: './ui/covers/farm.webp', width: 4.2, x: -2, lift: 5.6 },
+      { id: 'rockingHorse', height: 2.8, x: -2.5, z: 2.4, turnDegrees: 180 },
+    ],
+    right: [
+      { id: 'window', height: 4.4, x: -2, lift: 3 },
+      { picture: './ui/covers/train.webp', width: 4.2, x: 7, lift: 5.6 },
+      { id: 'kidsTable', height: 1.8, x: 4.5, z: 3.2 },
+      { id: 'plant', height: 2.3, x: -12.8, z: 1.3 },
+    ],
+    front: [
+      { id: 'window', height: 4.4, x: -7, lift: 3 },
+      { id: 'window', height: 4.4, x: 7, lift: 3 },
+      { picture: './ui/covers/balloons.webp', width: 4.6, x: 0, lift: 5.6 },
+    ],
+  },
+  toys: [
+    { id: 'teddy', height: 1.8, x: -9.4, z: 1.2, turnDegrees: 35 },
+    { id: 'rocket', height: 2.4, x: 9.6, z: -0.6 },
+    { id: 'toyCar', height: 1, x: 9, z: 5.6, turnDegrees: -50 },
+  ],
+  blocks: { x: -9.6, z: -5.8, colors: ['#f6c453', '#8fd0c8', '#f29bb2', '#9db8f0'] },
+}
+const ROOM_SHADE = { color: '#4a2a32', strength: 0.42 }
+const growingToys = [
+  { id: 'plant', height: 2.2, x: -13.4, z: 6.5 },
+  { id: 'toyCar', height: 1, x: -8.4, z: 8.4, turnDegrees: 70 },
+  { id: 'abacus', height: 2, x: 12.6, z: 7.2, turnDegrees: -50 },
+  { id: 'hotAirBalloon', height: 2.4, x: -12, z: -9.6 },
+  { id: 'teddy', height: 1.6, x: 11.6, z: 9.6, turnDegrees: -40 },
+]
+const PEDESTAL_THICKNESS = 0.14
+const PEDESTAL_DEPTH = -1.7
+const PEDESTAL_SCALE = 1.15
+const PEDESTAL_SHADE = { width: 3.4, depth: 3.2 }
+const FIGURE_ROOM = { halfWidth: 1.7, halfDepth: 1.5, height: 3.6 }
+const TILE_SHADE = { width: 1.9, depth: 1.9, drop: 0.7 }
+const TILE_SCALE = 1.25
+const TILE_HALF_SIZE = 0.7
+const FIRST_TILE_ROW_DEPTH = 2.3
+const TILE_REACH = 1
+const LONGEST_WIDE_ROW = 4
+const LONGEST_TALL_ROW = 3
+const VIEW_DIRECTION = new THREE.Vector3(0, 0.42, 1)
+const PORTRAIT_TOP_BAND_PIXELS = 165
+const LANDSCAPE_TOP_BAND_PIXELS = 100
+const VIEW_BOTTOM_SHARE = 0.03
+const VIEW_SIDE_SHARE = 0.03
 
 const tileColors = ['#e53935', '#1e88e5', '#43a047', '#fb8c00', '#ec5fa4', '#8e5bd0']
-
-const landscapeLayout = {
-  view: { width: 12, height: 8.6 },
-  figureBaseHeight: 0.3,
-  figureScale: 1.12,
-  boardHeight: -2.5,
-  boardScale: { [EASY_TILE_COUNT]: 1.45, [HARD_TILE_COUNT]: 1.45 },
-  longestTileRow: HARD_TILE_COUNT,
-}
-
-const portraitLayout = {
-  view: { width: 6.6, height: 11 },
-  figureBaseHeight: 0.9,
-  figureScale: 1.45,
-  boardHeight: -3,
-  boardScale: { [EASY_TILE_COUNT]: 1.2, [HARD_TILE_COUNT]: 1.5 },
-  longestTileRow: 3,
-}
 
 const figureBuilders = {
   cow: () => buildAnimal('cow'),
@@ -78,68 +125,80 @@ const figureBuilders = {
   cat: () => buildAnimal('cat'),
   sheep: () => buildAnimal('sheep'),
   duck: () => buildAnimal('duck'),
-  ball: buildBall,
-  fish: buildFish,
-  star: () => buildFlatShape('star', '#fdd835'),
-  heart: () => buildFlatShape('heart', '#e53935'),
-  moon: () => buildFlatShape('moon', '#ffe45c'),
-  banana: buildBanana,
-  carrot: buildCarrot,
-  egg: buildEgg,
-  iceCream: buildIceCream,
-  clock: buildClock,
-  butterfly: buildButterfly,
+  ball: () => buildObject('ball', { height: 1.6 }),
+  fish: () => buildObject('fish', { span: 2 }),
+  star: () => buildObject('star', { span: 1.8 }),
+  heart: () => buildObject('heart', { span: 1.7 }),
+  moon: () => buildObject('moon', { span: 1.8 }),
+  banana: () => buildObject('banana', { span: 2 }),
+  carrot: () => buildObject('carrot', { height: 1.9 }),
+  egg: () => buildObject('egg', { height: 1.6 }),
+  iceCream: () => buildObject('iceCream', { height: 2 }),
+  clock: () => buildObject('clock', { height: 1.9 }),
+  butterfly: () => buildObject('butterfly', { span: 2.1 }),
 }
 
 export function startLetters(stage) {
   const pedestal = new THREE.Group()
   const board = new THREE.Group()
   const turntable = new THREE.Group()
-  const meadow = part(box(400, MEADOW_HEIGHT, 0.1), grassColor)
-  const clouds = [buildCloud(), buildCloud()]
+  const buildShade = createShadeMaker(ROOM_SHADE)
   const progress = createProgress({ highestLevel: levels.length, pointsPerLevel: POINTS_PER_LEVEL })
+  const helper = createHelper(stage)
   let waitingFigures = []
   let lastFigure = null
   let recentKinds = []
   let tiles = []
 
-  paintSky(stage)
-  pedestal.add(part(cylinder(1.25, 0.14), '#fff3c4', { position: [0, -0.07, 0] }), turntable)
-  stage.root.add(meadow, pedestal, board, ...clouds)
+  paintSky(stage, { isIndoors: true })
+  prepareGrowth(stage, stage.root, growingToys)
+  pedestal.position.set(0, RUG_TOP + PEDESTAL_THICKNESS * PEDESTAL_SCALE, PEDESTAL_DEPTH)
+  pedestal.scale.setScalar(PEDESTAL_SCALE)
+  board.scale.setScalar(TILE_SCALE)
+  board.position.y = RUG_TOP + TILE_HALF_SIZE * TILE_SCALE
+  pedestal.add(
+    buildShade(PEDESTAL_SHADE.width, PEDESTAL_SHADE.depth, 0, -PEDESTAL_THICKNESS, 0),
+    part(cylinder(1.25, PEDESTAL_THICKNESS), '#fff3c4', { position: [0, -PEDESTAL_THICKNESS / 2, 0] }),
+    turntable,
+  )
+  stage.root.add(buildRoom(stage, ROOM), pedestal, board)
   arrangeScene()
   stage.onResize(arrangeScene)
   stage.onFrame((_, elapsedSeconds) => {
-    turntable.rotation.y = Math.sin(elapsedSeconds * TURNTABLE_SWAY_SPEED) * TURNTABLE_SWAY_ANGLE
+    const showsSolidFigure = turntable.children.some((figure) => figure.userData.isSolid)
+    turntable.rotation.y = showsSolidFigure
+      ? elapsedSeconds * TURNTABLE_SPIN_SPEED
+      : Math.sin(elapsedSeconds * TURNTABLE_SWAY_SPEED) * TURNTABLE_SWAY_ANGLE
   })
   playRound()
 
   function arrangeScene() {
-    const layout = stage.isPortrait() ? portraitLayout : landscapeLayout
-    stage.fitView({
-      target: new THREE.Vector3(0, 0, 0),
-      direction: new THREE.Vector3(0, 0.16, 1),
-      ...layout.view,
-    })
-    pedestal.position.y = layout.figureBaseHeight
-    pedestal.scale.setScalar(layout.figureScale)
-    meadow.position.set(0, layout.figureBaseHeight - MEADOW_DROP_BELOW_FIGURE, BACKDROP_DEPTH)
-    clouds[0].position.set(-stage.visibleSize.width * 0.36, stage.visibleSize.height * 0.2, BACKDROP_DEPTH)
-    clouds[1].position.set(stage.visibleSize.width * 0.38, stage.visibleSize.height * 0.3, BACKDROP_DEPTH)
-    board.position.y = layout.boardHeight
-    arrangeTiles(layout)
-  }
-
-  function arrangeTiles(layout) {
-    if (tiles.length === 0) return
-    board.scale.setScalar(layout.boardScale[tiles.length])
-    const positions = tileGridPositions(tiles.length, layout.longestTileRow)
+    const portrait = stage.isPortrait()
+    const positions = tileGridPositions(tiles.length, portrait ? LONGEST_TALL_ROW : LONGEST_WIDE_ROW)
     tiles.forEach((tile, index) => {
       tile.position.copy(positions[index])
       delete tile.userData.restingHeight
     })
+    const tileEnds = positions.flatMap((position) =>
+      boxCorners(
+        [(position.x - TILE_REACH) * TILE_SCALE, 0, (position.z - TILE_REACH) * TILE_SCALE],
+        [(position.x + TILE_REACH) * TILE_SCALE, TILE_HALF_SIZE * 2 * TILE_SCALE, (position.z + TILE_REACH) * TILE_SCALE],
+      ),
+    )
+    const figureEnds = boxCorners(
+      [-FIGURE_ROOM.halfWidth, 0, PEDESTAL_DEPTH - FIGURE_ROOM.halfDepth],
+      [FIGURE_ROOM.halfWidth, FIGURE_ROOM.height, PEDESTAL_DEPTH + FIGURE_ROOM.halfDepth],
+    )
+    const topBandPixels = portrait ? PORTRAIT_TOP_BAND_PIXELS : LANDSCAPE_TOP_BAND_PIXELS
+    stage.frameAround([...tileEnds, ...figureEnds], VIEW_DIRECTION, {
+      top: topBandPixels / Math.max(stage.canvas.clientHeight, 1),
+      bottom: VIEW_BOTTOM_SHARE,
+      side: VIEW_SIDE_SHARE,
+    })
   }
 
   function chooseQuestionKind() {
+    if (progress.level <= MATCHING_ONLY_LEVELS) return FIND_THE_LETTER
     const runIsTooLong =
       recentKinds.length === LONGEST_RUN_OF_ONE_KIND && new Set(recentKinds).size === 1
     const kind = runIsTooLong
@@ -168,6 +227,7 @@ export function startLetters(stage) {
 
     tiles = chooseTileLetters(figure.letter, tileCount, level.showsLookAlikes).map((letter, index) => {
       const tile = buildGlyphTile(letter, colors[index])
+      tile.add(buildShade(TILE_SHADE.width, TILE_SHADE.depth, 0, -TILE_SHADE.drop, 0))
       tile.scale.setScalar(HIDDEN_SCALE)
       board.add(tile)
       stage.makeTappable(tile, handleTileTap, { radius: TILE_HIT_RADIUS })
@@ -175,6 +235,7 @@ export function startLetters(stage) {
     })
     arrangeScene()
     askQuestion()
+    helper.ask({ repeat: askQuestion, showHint: hopCorrectTile })
     stage.makeTappable(showpiece, repeatQuestion, SHOWPIECE_HIT_AREA)
     presentShowpiece()
     tiles.forEach((tile) => scaleTo(stage, tile, 1))
@@ -187,7 +248,7 @@ export function startLetters(stage) {
 
     function askQuestion() {
       if (kind === FIRST_LETTER_OF_FIGURE) {
-        showCaption({ icon: figure.emoji, text: firstLetterQuestionText(figure) })
+        showCaption({ picture: figurePictureAddress(figure), text: firstLetterQuestionText(figure) })
         say(firstLetterVoiceKey(figure))
         return
       }
@@ -202,15 +263,27 @@ export function startLetters(stage) {
       askQuestion()
     }
 
+    function hopCorrectTile() {
+      const correctTile = tiles.find((tile) => tile.userData.glyph === figure.letter)
+      if (correctTile) hop(stage, correctTile, { height: 0.45, duration: 0.4 })
+    }
+
+    async function askAgainSoon() {
+      await stage.wait(ASK_AGAIN_SECONDS)
+      if (!solved) askQuestion()
+    }
+
     function handleTileTap(tile) {
       if (solved) return
       if (tile.userData.glyph !== figure.letter) {
-        progress.penalize()
+        helper.miss()
         playSound('nudge')
         wobble(stage, tile)
+        askAgainSoon()
         return
       }
       solved = true
+      helper.done()
       progress.reward()
       celebrate(tile)
     }
@@ -219,7 +292,7 @@ export function startLetters(stage) {
       tiles.forEach((tile) => stage.removeTappable(tile))
       playSound('chime')
       say(letterPraiseVoiceKey(figure))
-      showCaption({ icon: figure.emoji, text: letterPraiseText(figure) })
+      showCaption({ picture: figurePictureAddress(figure), text: letterPraiseText(figure) })
       burstStars(stage, correctTile.getWorldPosition(new THREE.Vector3()))
       hop(stage, correctTile, { height: 0.5 })
       tiles.filter((tile) => tile !== correctTile).forEach(shrinkAway)
@@ -265,14 +338,18 @@ function tileGridPositions(tileCount, longestRow) {
     const column = index % rowLength
     return new THREE.Vector3(
       (column - (rowLength - 1) / 2) * TILE_SPACING,
-      ((rowCount - 1) / 2 - row) * TILE_SPACING,
       0,
+      FIRST_TILE_ROW_DEPTH / TILE_SCALE + row * TILE_SPACING,
     )
   })
 }
 
 function buildFigure(figure) {
   return figureBuilders[figure.id]()
+}
+
+function figurePictureAddress(figure) {
+  return animalIds.includes(figure.id) ? animalPictureAddress(figure.id) : objectPictureAddress(figure.id)
 }
 
 function buildSampleTile(letter) {
@@ -282,114 +359,4 @@ function buildSampleTile(letter) {
   tile.scale.setScalar(SAMPLE_TILE_SCALE)
   sample.add(tile)
   return sample
-}
-
-function buildFlatShape(shapeId, color) {
-  const figure = new THREE.Group()
-  figure.add(part(createShapeGeometry(shapeId, 0.35), color, { position: [0, 1, 0], scale: [1.7, 1.7, 1] }))
-  return figure
-}
-
-function buildBall() {
-  const ball = new THREE.Group()
-  const radius = 0.8
-  const patchDirections = [
-    [0, 0, 1],
-    [0.9, 0.3, 0.3],
-    [-0.9, 0.3, 0.3],
-    [0.3, 0.9, 0.3],
-    [-0.3, -0.9, 0.3],
-    [0.5, -0.5, -0.7],
-    [-0.5, 0.5, -0.7],
-    [0, 0, -1],
-  ]
-  ball.add(part(sphere(radius), '#ffffff', { position: [0, radius, 0] }))
-  for (const direction of patchDirections) {
-    const onSurface = new THREE.Vector3(...direction).normalize().multiplyScalar(radius * 0.86)
-    ball.add(part(sphere(0.27), DARK, { position: [onSurface.x, radius + onSurface.y, onSurface.z] }))
-  }
-  return ball
-}
-
-function buildFish() {
-  const fish = new THREE.Group()
-  const bodyColor = '#fb8c00'
-  const finColor = '#f4511e'
-  fish.add(part(sphere(0.7), bodyColor, { position: [0.15, 0.9, 0], scale: [1.35, 0.85, 0.5] }))
-  fish.add(part(cone(0.5, 0.7, 4), finColor, { position: [-1.0, 0.9, 0], rotation: [0, 0, -Math.PI / 2], scale: [1, 1, 0.3] }))
-  fish.add(part(cone(0.3, 0.45, 4), finColor, { position: [0.1, 1.55, 0], scale: [1, 1, 0.3] }))
-  for (const side of [-1, 1]) {
-    fish.add(part(sphere(0.12), '#ffffff', { position: [0.65, 1.05, side * 0.27] }))
-    fish.add(part(sphere(0.06), DARK, { position: [0.69, 1.05, side * 0.36] }))
-  }
-  return fish
-}
-
-function buildBanana() {
-  const banana = new THREE.Group()
-  banana.add(
-    part(new THREE.TorusGeometry(0.75, 0.2, 12, 24, Math.PI * 0.85), '#fdd835', {
-      position: [0, 1.0, 0],
-      rotation: [0, 0, Math.PI * 1.08],
-    }),
-  )
-  banana.add(part(sphere(0.12), '#6b3f1d', { position: [-0.73, 0.83, 0] }))
-  return banana
-}
-
-function buildCarrot() {
-  const carrot = new THREE.Group()
-  carrot.add(part(cone(0.4, 1.5), '#fb8c00', { position: [0, 0.75, 0], rotation: [Math.PI, 0, 0] }))
-  for (const lean of [-0.4, 0, 0.4]) {
-    carrot.add(part(cone(0.11, 0.6), '#43a047', { position: [lean * 0.4, 1.72, 0], rotation: [0, 0, -lean] }))
-  }
-  return carrot
-}
-
-function buildEgg() {
-  const egg = new THREE.Group()
-  egg.add(part(sphere(0.7), '#fff1d6', { position: [0, 0.9, 0], scale: [0.85, 1.2, 0.85] }))
-  egg.add(part(sphere(0.6), '#fff8ea', { position: [0, 0.68, 0], scale: [1.02, 0.9, 1.02] }))
-  return egg
-}
-
-function buildIceCream() {
-  const iceCream = new THREE.Group()
-  iceCream.add(part(cone(0.45, 1), '#d9a25b', { position: [0, 0.5, 0], rotation: [Math.PI, 0, 0] }))
-  iceCream.add(part(sphere(0.48), '#ec5fa4', { position: [0, 1.15, 0] }))
-  iceCream.add(part(sphere(0.36), '#fff8ea', { position: [0, 1.62, 0] }))
-  iceCream.add(part(sphere(0.1), '#e53935', { position: [0, 1.98, 0] }))
-  return iceCream
-}
-
-function buildClock() {
-  const clock = new THREE.Group()
-  const faceUp = [Math.PI / 2, 0, 0]
-  clock.add(part(cylinder(0.9, 0.3), '#e53935', { position: [0, 1, 0], rotation: faceUp }))
-  clock.add(part(cylinder(0.74, 0.34), '#ffffff', { position: [0, 1, 0], rotation: faceUp }))
-  for (let hour = 0; hour < 12; hour += 3) {
-    const angle = (hour / 12) * Math.PI * 2
-    clock.add(part(sphere(0.07), DARK, { position: [Math.sin(angle) * 0.6, 1 + Math.cos(angle) * 0.6, 0.17] }))
-  }
-  clock.add(part(box(0.09, 0.5, 0.05), DARK, { position: [0, 1.23, 0.19] }))
-  clock.add(part(box(0.38, 0.09, 0.05), DARK, { position: [0.17, 1, 0.19] }))
-  clock.add(part(sphere(0.08), DARK, { position: [0, 1, 0.2] }))
-  for (const side of [-1, 1]) {
-    clock.add(part(sphere(0.2), '#fdd835', { position: [side * 0.6, 1.85, 0] }))
-    clock.add(part(cylinder(0.07, 0.3), DARK, { position: [side * 0.5, 0.12, 0], rotation: [0, 0, side * 0.5] }))
-  }
-  return clock
-}
-
-function buildButterfly() {
-  const butterfly = new THREE.Group()
-  butterfly.add(part(new THREE.CapsuleGeometry(0.11, 0.9, 6, 12), DARK, { position: [0, 1, 0] }))
-  butterfly.add(part(sphere(0.16), DARK, { position: [0, 1.65, 0] }))
-  for (const side of [-1, 1]) {
-    butterfly.add(part(sphere(0.6), '#8e5bd0', { position: [side * 0.62, 1.3, 0], scale: [1, 0.85, 0.12] }))
-    butterfly.add(part(sphere(0.42), '#ec5fa4', { position: [side * 0.5, 0.6, 0], scale: [1, 0.9, 0.12] }))
-    butterfly.add(part(sphere(0.2), '#fdd835', { position: [side * 0.65, 1.32, 0.06], scale: [1, 1, 0.15] }))
-    butterfly.add(part(cylinder(0.025, 0.4), DARK, { position: [side * 0.12, 1.92, 0], rotation: [0, 0, -side * 0.4] }))
-  }
-  return butterfly
 }
