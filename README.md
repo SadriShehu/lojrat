@@ -300,6 +300,40 @@ npm run ios:release
 - To send a build to App Store Connect, first make the app there with the same identifier. You can do this only on the App Store Connect website. Then run `npm run ios:upload`. It does the same steps as `npm run ios:release`, and it sends the build in place of the file.
 - After the upload, the build shows in TestFlight when Apple has processed it.
 
+## App Store pictures and texts
+
+The folder `store/` has what the App Store page needs.
+
+- `store/listing.md` has the name, the subtitle, the description and the other texts, in English and in German. The App Store has no Albanian language.
+- `store/screenshots/<language>/<device>/` has six pictures for each language and each device. Git does not keep this folder, because the pictures are large. Make them with:
+
+```sh
+npm run dev
+npm run store:pictures
+```
+
+- The first command runs the game, and the second command makes the pictures. Run them in two terminals.
+- The script is `tools/store-pictures.py`. It opens the game in Google Chrome with no window (`tools/chrome-shots.mjs`) and takes a capture of the map and of five games. Then it puts each capture on a white card, in front of a 3D scene, with a title. It needs Google Chrome and ImageMagick.
+- The scenes and the titles are in `store/art/`. They are AI pictures (Nano Banana 3, through Higgsfield). Each scene was made with the animals of the game as the reference, and each title with a game name picture as the reference.
+  - `store/art/scenes/<device>-<number>-<scene>.jpg` is the scene behind the card. iPhone and iPad have different scenes, because the card is in a different place. The iPhone Duo pictures use the iPad scenes.
+  - `store/art/titles/<language>-<number>.webp` is the title, as 3D letters with a transparent background. A file with `-wide` in the name is the same title on fewer lines, for iPad and for iPhone Duo.
+- The capture on the card is the real game. Do not put a drawn game screen in its place: Apple asks that the pictures show the app.
+- The pictures have the sizes that App Store Connect asks for: 2868 x 1320 for iPhone, 2752 x 2064 for iPad and 2853 x 2007 for iPhone Duo (the open screen). The folder `iphone-medium` has the iPhone pictures again at 2622 x 1206, for the iPhone place in App Store Connect that asks for this size.
+- The script keeps a capture that is already in `store/work/raw/`. Delete that folder to take all the captures again.
+- The small line under each title is in `SUBLINES` in the script. Do not write "free" or a price in a picture: Apple can refuse it. The description in `store/listing.md` can say it.
+
+The App Store asks for a public page for help and for privacy. This page is at https://jusaprint.github.io/dabadaba/.
+
+- `store/site/index.html` is the help page. It has the contact address and a link to the privacy page.
+- The privacy page is `public/privacy.html`, the same file that the game has.
+- To publish the two pages again after a change:
+
+```sh
+npm run store:site
+```
+
+- The script is `tools/store-site.sh`. It puts the two pages and the name picture in `store/work/site/` and pushes them to the GitHub repository `jusaprint/dabadaba`. GitHub Pages serves that repository. The address of another repository can be the first argument.
+
 ## Languages
 
 The game has three languages: Albanian (`sq`), English (`en`) and German (`de`).

@@ -10,7 +10,9 @@
     "ios": "vite build && cap sync ios",
     "ios:release": "sh tools/ios-release.sh",
     "ios:upload": "sh tools/ios-release.sh upload",
-    "ios:device": "sh tools/ios-device.sh"
+    "ios:device": "sh tools/ios-device.sh",
+    "store:pictures": "python3 tools/store-pictures.py",
+    "store:site": "sh tools/store-site.sh"
   },
   "dependencies": {
     "@capacitor/core": "^9.2.0",
