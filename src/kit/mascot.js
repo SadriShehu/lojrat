@@ -9,6 +9,7 @@ const GUIDE_HEIGHT_SHARE = 0.36
 const SLIDE_SECONDS = 0.35
 const firstGuideIds = [FIRST_GUIDE, 'cat', 'dog', 'rabbit']
 const posesWithOwnModel = ['wave', 'cheer', 'sleep', 'point']
+const shownGuides = new WeakMap()
 
 function guideChoices() {
   return [...new Set([...firstGuideIds, ...collectedAnimalIds()])]
@@ -45,12 +46,17 @@ export function guideModelId(pose) {
 }
 
 export function showGuide(stage, pose, seconds) {
-  const guide = buildProp(guideModelId(pose), { height: 1, shade: null })
+  const modelId = guideModelId(pose)
+  const shownGuide = shownGuides.get(stage)
+  if (shownGuide?.userData.propId === modelId) return
+  if (shownGuide) stage.discard(shownGuide)
+  const guide = buildProp(modelId, { height: 1, shade: null })
   const halfHeight = GUIDE_DISTANCE * Math.tan(THREE.MathUtils.degToRad(stage.camera.fov / 2))
   const size = halfHeight * 2 * GUIDE_HEIGHT_SHARE
   guide.scale.setScalar(size)
   stage.camera.add(guide)
-  return stage
+  shownGuides.set(stage, guide)
+  stage
     .tween({
       duration: seconds,
       update: (progress) => {
@@ -62,5 +68,8 @@ export function showGuide(stage, pose, seconds) {
         guide.rotation.set(0.12, 0.5 + Math.sin(elapsed * 5) * 0.14, 0)
       },
     })
-    .then(() => stage.discard(guide))
+    .then(() => {
+      stage.discard(guide)
+      if (shownGuides.get(stage) === guide) shownGuides.delete(stage)
+    })
 }

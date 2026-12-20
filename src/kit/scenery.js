@@ -291,8 +291,13 @@ export function buildLandscape({
   const clouds = new THREE.Group()
   const butterflies = stage && hasButterflies ? buildButterflies() : []
   if (hasClouds) clouds.add(...buildSkyClouds())
-  landscape.add(buildLand(flatRadius), ...buildMountains(flatRadius), ...buildHillTrees(flatRadius), clouds)
-  landscape.add(...butterflies.map(({ body }) => body))
+  landscape.add(
+    buildLand(flatRadius),
+    ...buildMountains(flatRadius),
+    ...buildHillTrees(flatRadius),
+    clouds,
+    ...butterflies.map(({ body }) => body),
+  )
   stage?.onFrame((deltaSeconds, elapsedSeconds) => {
     clouds.rotation.y += CLOUD_DRIFT_SPEED * deltaSeconds
     butterflies.forEach((butterfly) => flutter(butterfly, elapsedSeconds, heightAt))

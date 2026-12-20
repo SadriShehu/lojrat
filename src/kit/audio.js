@@ -17,6 +17,7 @@ const allVoiceLines = {
 let audioContext = null
 let recordedClipKeys = new Set()
 let playingClip = null
+let latestSpeech = 0
 const decodedClips = new Map()
 const recordedSoundNames = [
   'cow',
@@ -196,8 +197,9 @@ function playRecordedSound(recording) {
 }
 
 export function say(voiceKey) {
+  latestSpeech += 1
   if (recordedClipKeys.has(voiceKey)) {
-    playRecordedClip(voiceKey)
+    playRecordedClip(voiceKey, latestSpeech)
     return
   }
   speakWithBrowserVoice(allVoiceLines[voiceKey])
@@ -250,11 +252,16 @@ function playTone({
   oscillator.stop(endTime + 0.05)
 }
 
-async function playRecordedClip(voiceKey) {
+async function playRecordedClip(voiceKey, speech) {
   if (!audioContext) return
   if (!decodedClips.has(voiceKey)) decodedClips.set(voiceKey, loadClip(voiceKey))
   const clip = await decodedClips.get(voiceKey)
-  playingClip?.stop()
+  if (speech !== latestSpeech) return
+  silenceVoice()
+  if (!clip) {
+    speakWithBrowserVoice(allVoiceLines[voiceKey])
+    return
+  }
   playingClip = audioContext.createBufferSource()
   playingClip.buffer = clip
   playingClip.connect(audioContext.destination)
@@ -262,11 +269,21 @@ async function playRecordedClip(voiceKey) {
 }
 
 async function loadClip(voiceKey) {
-  const response = await fetch(`./audio/${voiceKey}.mp3`)
-  return audioContext.decodeAudioData(await response.arrayBuffer())
+  try {
+    const response = await fetch(`./audio/${voiceKey}.mp3`)
+    return await audioContext.decodeAudioData(await response.arrayBuffer())
+  } catch {
+    decodedClips.delete(voiceKey)
+    return null
+  }
 }
 
 export function stopSpeech() {
+  latestSpeech += 1
+  silenceVoice()
+}
+
+function silenceVoice() {
   playingClip?.stop()
   playingClip = null
   window.speechSynthesis?.cancel()
