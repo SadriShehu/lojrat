@@ -30,6 +30,7 @@ export const gameTitles = {
   puzzle: 'Pazëlli',
   memory: 'Kujtesa',
   castle: 'Kush fshihet?',
+  solar: 'Sistemi diellor',
 }
 
 export const collectionTitle = 'Koleksioni im'
@@ -114,6 +115,7 @@ export const parentWords = {
     'Daba Daba është një lojë falas për fëmijë të vegjël. Fëmija mëson kafshët, ngjyrat, format, shkronjat dhe numrat duke luajtur.',
     'Loja nuk ka reklama dhe nuk ka blerje.',
     'Figurat, modelet, zëri dhe muzika janë bërë me mjete të inteligjencës artificiale.',
+    'Planetët, yjet dhe anijet kozmike përdorin harta, modele dhe të dhëna nga NASA dhe US Geological Survey. Ato nuk e kanë bërë dhe nuk e kanë kontrolluar këtë lojë.',
   ],
   privacyText: [
     'Daba Daba nuk mbledh asnjë të dhënë për fëmijën ose për ju.',
@@ -217,4 +219,57 @@ export const puzzleFigureNames = {
   car: 'Makina',
   fish: 'Peshku',
   butterfly: 'Flutura',
+}
+
+export const solarWords = {
+  launch: 'Erdhi nata! Preke raketën!',
+  liftOff: 'U nisëm!',
+  finished: 'E vizitove gjithë Sistemin diellor!',
+  missions: [
+    'Dielli, Toka dhe Hëna!',
+    'Satelitët fluturojnë rreth Tokës!',
+    'Planetët e vegjël janë afër Diellit!',
+    'Planetët gjigantë janë larg Diellit!',
+    'Edhe planetët e tjerë kanë hëna!',
+    'Ky është Sistemi diellor!',
+  ],
+  tapStars: 'Preki yjet! Çdo yll është një diell i largët.',
+  starPictures: {
+    dipper: 'Arusha e Madhe! Shtatë yje si një lugë e madhe.',
+    cassiopeia: 'Kasiopea! Pesë yje si shkronja W.',
+    orion: 'Orioni! Tre yje në një rresht janë brezi i tij.',
+  },
+  bodies: {
+    sun: { name: 'Dielli', find: 'Gjej Diellin!', fact: 'Dielli është një yll. Ai na ngroh.' },
+    mercury: { name: 'Mërkuri', find: 'Gjej Mërkurin!', fact: 'Mërkuri është planeti më i vogël.' },
+    venus: { name: 'Venusi', find: 'Gjej Venusin!', fact: 'Venusi është planeti më i nxehtë.' },
+    earth: { name: 'Toka', find: 'Gjej Tokën!', fact: 'Toka është shtëpia jonë.' },
+    moon: { name: 'Hëna', find: 'Gjej Hënën!', fact: 'Hëna rrotullohet rreth Tokës.' },
+    mars: { name: 'Marsi', find: 'Gjej Marsin!', fact: 'Marsi është planeti i kuq.' },
+    jupiter: { name: 'Jupiteri', find: 'Gjej Jupiterin!', fact: 'Jupiteri është planeti më i madh.' },
+    saturn: { name: 'Saturni', find: 'Gjej Saturnin!', fact: 'Saturni ka unaza të mëdha.' },
+    uranus: { name: 'Urani', find: 'Gjej Uranin!', fact: 'Urani rrotullohet i shtrirë anash.' },
+    neptune: { name: 'Neptuni', find: 'Gjej Neptunin!', fact: 'Neptuni është planeti më i largët nga Dielli.' },
+    io: { name: 'Io', find: 'Gjej hënën Io!', fact: 'Hëna Io ka qindra vullkane.' },
+    europa: { name: 'Europa', find: 'Gjej hënën Europa!', fact: 'Hëna Europa është e mbuluar me akull.' },
+    ganymede: { name: 'Ganimedi', find: 'Gjej hënën Ganimedi!', fact: 'Ganimedi është hëna më e madhe.' },
+    titan: { name: 'Titani', find: 'Gjej hënën Titan!', fact: 'Hëna Titan ka re, shi dhe liqene.' },
+    iss: {
+      name: 'Stacioni hapësinor',
+      find: 'Gjej stacionin hapësinor!',
+      fact: 'Në stacionin hapësinor jetojnë astronautët.',
+    },
+    hubble: { name: 'Teleskopi Hubble', find: 'Gjej teleskopin Hubble!', fact: 'Hubble fotografon yjet.' },
+    starlink: {
+      name: 'Satelitët Starlink',
+      find: 'Gjej satelitët Starlink!',
+      fact: 'Satelitët Starlink sjellin internet.',
+    },
+    gps: { name: 'Sateliti GPS', find: 'Gjej satelitin GPS!', fact: 'Sateliti GPS na tregon rrugën.' },
+    weatherSatellite: {
+      name: 'Sateliti i motit',
+      find: 'Gjej satelitin e motit!',
+      fact: 'Sateliti i motit rri mbi të njëjtin vend dhe sheh retë.',
+    },
+  },
 }

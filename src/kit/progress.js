@@ -9,6 +9,17 @@ import { levelWord } from '../strings.js'
 
 const LEVEL_CHEER_SECONDS = 3.2
 
+function levelAfter(points, highestLevel, pointsPerLevel) {
+  let level = 1
+  let pointsLeft = points
+  while (level < highestLevel) {
+    pointsLeft -= Array.isArray(pointsPerLevel) ? pointsPerLevel[level - 1] : pointsPerLevel
+    if (pointsLeft < 0) break
+    level += 1
+  }
+  return level
+}
+
 export function createProgress({ highestLevel, pointsPerLevel }) {
   let points = 0
   let earnedLevel = 1
@@ -19,7 +30,7 @@ export function createProgress({ highestLevel, pointsPerLevel }) {
 
   function reward() {
     points += 1
-    earnedLevel = Math.max(earnedLevel, Math.min(highestLevel, 1 + Math.floor(points / pointsPerLevel)))
+    earnedLevel = Math.max(earnedLevel, levelAfter(points, highestLevel, pointsPerLevel))
     showPoints(points)
     flashPointGain(1)
   }

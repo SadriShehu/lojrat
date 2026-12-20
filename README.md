@@ -1,6 +1,6 @@
 # Daba Daba
 
-Ten small games for a child of 3 years, in Albanian, English and German. The games use three.js.
+Eleven small games for a child of 3 years, in Albanian, English and German. The games use three.js.
 
 | Game | What the child does |
 | --- | --- |
@@ -14,6 +14,7 @@ Ten small games for a child of 3 years, in Albanian, English and German. The gam
 | Pazëlli | Moves the tiles to build a picture. |
 | Kujtesa | Turns two cards to find the same animal. In the first levels, the child sees all the cards for a moment before the game starts. |
 | Kush fshihet? | An animal hides behind the gate of a castle and makes its sound. The child taps the sign with the picture of that animal. The gate then opens and the animal comes out. |
+| Sistemi diellor | The sun goes down and the child starts a rocket. The rocket flies to the planets, the moons, the stars and the satellites. The child finds the one that the caption shows, and the voice says one thing about it. |
 
 The child chooses a game on a map. The map also has a place named Koleksioni im, which shows the animals that the child found.
 
@@ -24,6 +25,7 @@ The child chooses a game on a map. The map also has a place named Koleksioni im,
 - The level goes up when the child has sufficient points. The level does not go down.
 - The points and the level start again each time the child opens a game.
 - In Kujtesa, a pair gives 1 point.
+- In Sistemi diellor, each level is one mission. The level goes up when the mission is complete.
 - The shared code is in `src/kit/progress.js`.
 
 ## Help for the child
@@ -137,6 +139,43 @@ The castle gate is one model with a real opening (`castleGate.glb`). The two doo
 
 In the first four levels, the game does not show two animals with a similar sound together, for example the sheep and the goat. The list is `soundFamilies` in the same file.
 
+### The solar system game
+
+The code of the game is in `src/games/solar.js`. The planets, the spacecraft and the sky of stars are in `src/kit/space.js`. The words are in `src/words/solarWords.js` and in `solarWords` in the file of each language.
+
+1. The game starts on the meadow. The sun goes down, the night comes and the stars show. The child taps the rocket, the voice counts from 3 to 1 and the rocket flies up.
+2. Each level is one mission. The list is `missions` in `src/games/solar.js`:
+
+| Level | What the child sees |
+| --- | --- |
+| 1 | The Sun, the Earth and the Moon |
+| 2 | The Earth and its satellites: the space station, Hubble, a train of Starlink satellites, a GPS satellite and a weather satellite |
+| 3 | Mercury, Venus, the Earth and Mars |
+| 4 | Jupiter, Saturn, Uranus and Neptune |
+| 5 | The moons Io, Europa, Ganymede and Titan |
+| 6 | The Sun with its eight planets |
+
+3. After the missions 1, 2 and 3, the child taps the stars of a star picture, and lines join them: the Big Dipper, then Cassiopeia, then Orion.
+4. When the child finds all eight planets in level 6, the game cheers and goes back to the map. The other games have no end.
+
+A tap on the rocket makes it fly a loop.
+
+What is true and what is not:
+
+- **True:** the maps of the planets, the order of the planets, which one is bigger, how much each planet leans, the direction of its spin, the size of the rings of Saturn, and the places, the brightness and the colours of the stars. A thing that is farther out moves more slowly. The GPS satellite goes around the Earth two times in one turn of the Earth. The weather satellite always stays above the same place. The Moon and the other moons always show the same side to their planet.
+- **Not true:** the sizes and the distances are pressed together, because the real ones do not fit on a screen. The satellites are much too big. Time is much too fast, and it is not the same for all things.
+- Uranus and Titan have one plain colour, because they show almost nothing in normal light.
+- The map of Venus shows its clouds, and the map of the Earth has no clouds.
+
+The files are in `public/space/`. The game loads them only when the child opens it. The map needs only the picture of Saturn.
+
+- `<planet>.webp` is a flat map of a planet or of a moon.
+- `iss.glb`, `hubble.glb` and `weatherSatellite.glb` are models from NASA. The GPS satellite and the Starlink satellites are built with code.
+- `stars.json` has the 1,832 brightest stars of the catalogue (four numbers for each star: the place in two numbers, the brightness and the colour) and the three star pictures.
+- `pictures/<id>.webp` are the pictures for the caption. They were made from the models of the game.
+
+The file `public/space/CREDITS.md` lists the source of each file and of each fact. The maps, the models and the stars come from NASA and from the US Geological Survey. They did not make or check this game, and the game must not say that they did.
+
 ### Game select screen
 
 The game select screen is a 3D map. The code is in `src/games/menu.js`.
@@ -163,7 +202,7 @@ A new game needs a logo in each language with the id of the game in the file nam
 - For a new object, add the file and add its name to `objectIds`.
 - For new scenery, add the model to `public/models/` and add it to the list of a game.
 
-Note: the pictures were made with an AI image model (Nano Banana 3, through Higgsfield). Each model was made from one of these pictures.
+Note: the pictures were made with an AI image model (Nano Banana 3, through Higgsfield). Each model was made from one of these pictures. The files in `public/space/` are different: see "The solar system game". The name picture `solar.webp` was drawn with code.
 
 ## Sounds
 
@@ -185,7 +224,7 @@ The map and each game have soft music. The music of a game is more quiet than th
 | --- | --- | --- | --- | --- |
 | `menu` | The map and Koleksioni im | ukulele, marimba, glockenspiel | 104 | 36.9 s |
 | `farm` | Ferma e kafshëve, Ushqe kafshën | guitar, banjo, recorder | 96 | 40.0 s |
-| `sky` | Tullumbacet | plucked strings, glockenspiel, celesta | 100 | 36.0 s |
+| `sky` | Tullumbacet, Sistemi diellor | plucked strings, glockenspiel, celesta | 100 | 36.0 s |
 | `train` | Treni i formave | brush drum, guitar, harmonica | 92 | 41.7 s |
 | `room` | Shkronjat, Numrat, Pazëlli, Kujtesa | music box, soft piano, xylophone | 84 | 45.7 s |
 | `story` | Labirinti, Kush fshihet? | flute, harp, plucked strings | 88 | 43.6 s |
@@ -361,7 +400,7 @@ To add a language:
 
 1. Copy `src/languages/en.js` to a new file and translate each text. Keep the names and the ids.
 2. Add the file to `languages` in `src/kit/language.js`. Add the code and the name of the language to `languageChoices` in `src/kit/languageChoice.js`, and put a flag in `public/ui/flags/`. The order in `languageChoices` is the order of the buttons.
-3. Record the phrases (see "Recorded voice") and make the 11 name pictures.
+3. Record the phrases (see "Recorded voice") and make the 12 name pictures.
 4. Add the language to `CFBundleLocalizations` in `ios/App/App/Info.plist`.
 
 ## Recorded voice
@@ -379,6 +418,8 @@ The number of files is different because the letters game has other letters in e
 Note: all the voices are AI voices (ElevenLabs, model Eleven v4). Eleven v4 does not know Albanian: a voice that was made from English speech reads the Albanian letters wrong (for example "q" as "k"). So the Albanian voice is a copy of the voice of a person who speaks Albanian. A person who speaks the language must listen to the files. If a phrase sounds wrong, replace its file.
 
 Note: a speech-to-text model checked each file against its text. Nobody has listened to all the English and German files.
+
+Note: the phrases of Sistemi diellor have no files yet, in any language. Their keys start with `solar-`. Until they have files, the browser reads them in English and in German. Most devices have no Albanian voice, so in Albanian these phrases are silent and the picture in the caption shows what to find.
 
 To change a phrase or to add one:
 

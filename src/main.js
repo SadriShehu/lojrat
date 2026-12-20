@@ -10,6 +10,7 @@ import { startMenu } from './games/menu.js'
 import { startMemory } from './games/memory.js'
 import { startNumbers } from './games/numbers.js'
 import { startPuzzle } from './games/puzzle.js'
+import { startSolar } from './games/solar.js'
 import { startTrain } from './games/train.js'
 import {
   loadMusicList,
@@ -49,6 +50,7 @@ const places = [
   { id: 'maze', title: gameTitles.maze, start: startMaze, music: 'story' },
   { id: 'puzzle', title: gameTitles.puzzle, start: startPuzzle, music: 'room' },
   { id: 'memory', title: gameTitles.memory, start: startMemory, music: 'room' },
+  { id: 'solar', title: gameTitles.solar, start: startSolar, music: 'sky' },
   { id: 'castle', title: gameTitles.castle, start: startCastle, music: 'story' },
   { id: 'collection', title: collectionTitle, start: startCollection, music: MENU_MUSIC },
 ]
@@ -133,7 +135,7 @@ function openPlace(placeId) {
   homeButton.hidden = false
   settingsButton.hidden = true
   activeStage = createStage(canvas)
-  place.start(activeStage)
+  place.start(activeStage, { onFinish: returnToMenu })
   playMusic(place.music)
   showGuide(activeStage, 'wave', GREETING_SECONDS)
   drawStage()

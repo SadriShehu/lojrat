@@ -40,7 +40,7 @@ The six pieces of music in `public/music/` are not recordings of people. They we
 | --- | --- | --- |
 | `menu.mp3` | the map and Koleksioni im | 16 bars, 36.9 s |
 | `farm.mp3` | Ferma e kafshëve, Ushqe kafshën | 16 bars, 40.0 s |
-| `sky.mp3` | Tullumbacet | 15 bars, 36.0 s |
+| `sky.mp3` | Tullumbacet, Sistemi diellor | 15 bars, 36.0 s |
 | `train.mp3` | Treni i formave | 16 bars, 41.7 s |
 | `room.mp3` | Shkronjat, Numrat, Pazëlli, Kujtesa | 16 bars, 45.7 s |
 | `story.mp3` | Labirinti, Kush fshihet? | 16 bars, 43.6 s |

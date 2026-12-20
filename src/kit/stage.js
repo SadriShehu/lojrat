@@ -193,6 +193,16 @@ export function createStage(canvas) {
     setView({ target, width: height * safeAspectRatio(), height })
   }
 
+  function currentView() {
+    const { target, width, height } = view
+    return { target: target.clone(), direction: turnedDirection(), width, height }
+  }
+
+  function resetTurning() {
+    turning.around = 0
+    turning.lift = 0
+  }
+
   function viewDistance() {
     return camera.position.distanceTo(view.target)
   }
@@ -346,6 +356,8 @@ export function createStage(canvas) {
     isPortrait,
     fitView,
     measureView,
+    currentView,
+    resetTurning,
     viewDistance,
     frameAround,
     lights: { sky: skyLight, sun: sunLight },

@@ -28,6 +28,7 @@ export const gameTitles = {
   puzzle: 'Puzzle',
   memory: 'Memory',
   castle: 'Who is hiding?',
+  solar: 'Solar system',
 }
 
 export const collectionTitle = 'My collection'
@@ -116,6 +117,7 @@ export const parentWords = {
     'Daba Daba is a free game for small children. The child learns animals, colours, shapes, letters and numbers while playing.',
     'The game has no ads and no purchases.',
     'The pictures, the models, the voice and the music were made with artificial intelligence tools.',
+    'The planets, the stars and the spacecraft use maps, models and data from NASA and the US Geological Survey. They did not make or check this game.',
   ],
   privacyText: [
     'Daba Daba collects no data about the child or about you.',
@@ -219,4 +221,53 @@ export const puzzleFigureNames = {
   car: 'Car',
   fish: 'Fish',
   butterfly: 'Butterfly',
+}
+
+export const solarWords = {
+  launch: 'Night is here! Tap the rocket!',
+  liftOff: 'Lift-off!',
+  finished: 'You visited the whole solar system!',
+  missions: [
+    'The Sun, the Earth and the Moon!',
+    'Satellites fly around the Earth!',
+    'The small planets are near the Sun!',
+    'The giant planets are far from the Sun!',
+    'Other planets have moons too!',
+    'This is our solar system!',
+  ],
+  tapStars: 'Tap the stars! Each star is a sun, far away.',
+  starPictures: {
+    dipper: 'The Big Dipper! Seven stars like a big spoon.',
+    cassiopeia: 'Cassiopeia! Five stars like the letter W.',
+    orion: 'Orion! Three stars in a row are his belt.',
+  },
+  bodies: {
+    sun: { name: 'The Sun', find: 'Find the Sun!', fact: 'The Sun is a star. It keeps us warm.' },
+    mercury: { name: 'Mercury', find: 'Find Mercury!', fact: 'Mercury is the smallest planet.' },
+    venus: { name: 'Venus', find: 'Find Venus!', fact: 'Venus is the hottest planet.' },
+    earth: { name: 'The Earth', find: 'Find the Earth!', fact: 'The Earth is our home.' },
+    moon: { name: 'The Moon', find: 'Find the Moon!', fact: 'The Moon goes around the Earth.' },
+    mars: { name: 'Mars', find: 'Find Mars!', fact: 'Mars is the red planet.' },
+    jupiter: { name: 'Jupiter', find: 'Find Jupiter!', fact: 'Jupiter is the biggest planet.' },
+    saturn: { name: 'Saturn', find: 'Find Saturn!', fact: 'Saturn has big rings.' },
+    uranus: { name: 'Uranus', find: 'Find Uranus!', fact: 'Uranus spins lying on its side.' },
+    neptune: { name: 'Neptune', find: 'Find Neptune!', fact: 'Neptune is the planet farthest from the Sun.' },
+    io: { name: 'Io', find: 'Find the moon Io!', fact: 'The moon Io has hundreds of volcanoes.' },
+    europa: { name: 'Europa', find: 'Find the moon Europa!', fact: 'The moon Europa is covered with ice.' },
+    ganymede: { name: 'Ganymede', find: 'Find the moon Ganymede!', fact: 'Ganymede is the biggest moon.' },
+    titan: { name: 'Titan', find: 'Find the moon Titan!', fact: 'The moon Titan has clouds, rain and lakes.' },
+    iss: { name: 'The space station', find: 'Find the space station!', fact: 'Astronauts live in the space station.' },
+    hubble: { name: 'The Hubble telescope', find: 'Find the Hubble telescope!', fact: 'Hubble takes pictures of the stars.' },
+    starlink: {
+      name: 'The Starlink satellites',
+      find: 'Find the Starlink satellites!',
+      fact: 'Starlink satellites bring the internet.',
+    },
+    gps: { name: 'The GPS satellite', find: 'Find the GPS satellite!', fact: 'The GPS satellite shows us the way.' },
+    weatherSatellite: {
+      name: 'The weather satellite',
+      find: 'Find the weather satellite!',
+      fact: 'The weather satellite stays above one place and watches the clouds.',
+    },
+  },
 }
