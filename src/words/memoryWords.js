@@ -1,11 +1,12 @@
+import { words } from '../kit/language.js'
 import { animalWords } from '../strings.js'
 
 export const memoryLookIcon = '👀'
-export const memoryLookText = 'Shiko mirë!'
+export const memoryLookText = words.memoryLookText
 export const memoryLookVoiceKey = 'memory-look'
 
 export const memoryStartIcon = '🃏'
-export const memoryStartText = 'Gjej çiftet!'
+export const memoryStartText = words.memoryStartText
 export const memoryStartVoiceKey = 'memory-start'
 
 export function cardCaption(animalId) {

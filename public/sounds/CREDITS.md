@@ -31,3 +31,16 @@ The two train sounds are recordings from Wikimedia Commons. Both are in the publ
 | --- | --- | --- | --- | --- |
 | `toot.mp3` | [Parovoz sound.ogg](https://commons.wikimedia.org/wiki/File:Parovoz_sound.ogg) | Alex Alex Lep | Public domain | first 3.0 s, mono, volume change, fades, MP3 |
 | `chug.mp3` | [Cogwheel loco Rigi vsb.ogg](https://commons.wikimedia.org/wiki/File:Cogwheel_loco_Rigi_vsb.ogg) | Audrius Meskauskas | Public domain | 2.4 s cut, mono, volume change, fades, MP3 |
+
+## Music
+
+The six pieces of music in `public/music/` are not recordings of people. They were made with the ElevenLabs music model (`eleven_music_v2_5`). They have no singing. A loop was cut from each piece, the end was blended into the start, and the volume was set to one level.
+
+| File | Where it plays | Loop |
+| --- | --- | --- |
+| `menu.mp3` | the map and Koleksioni im | 16 bars, 36.9 s |
+| `farm.mp3` | Ferma e kafshëve, Ushqe kafshën | 16 bars, 40.0 s |
+| `sky.mp3` | Tullumbacet | 15 bars, 36.0 s |
+| `train.mp3` | Treni i formave | 16 bars, 41.7 s |
+| `room.mp3` | Shkronjat, Numrat, Pazëlli, Kujtesa | 16 bars, 45.7 s |
+| `story.mp3` | Labirinti, Kush fshihet? | 16 bars, 43.6 s |

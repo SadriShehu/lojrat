@@ -32,6 +32,14 @@ export function chooseGuide(animalId) {
   }
 }
 
+export function forgetGuide() {
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    return
+  }
+}
+
 export function chooseNextGuide() {
   const choices = guideChoices()
   const nextGuide = choices[(choices.indexOf(chosenGuideId()) + 1) % choices.length]
@@ -64,7 +72,8 @@ export function showGuide(stage, pose, seconds) {
         const elapsed = progress * seconds
         const shown = Math.max(Math.min(elapsed / SLIDE_SECONDS, (seconds - elapsed) / SLIDE_SECONDS, 1), 0)
         const bounce = Math.abs(Math.sin(elapsed * 6)) * size * 0.08
-        guide.position.set(-halfWidth + size * 0.7, -halfHeight - size + shown * size * 1.06 + bounce, -GUIDE_DISTANCE)
+        const leftEdge = -halfWidth * (1 - stage.safeBands.left * 2)
+        guide.position.set(leftEdge + size * 0.7, -halfHeight - size + shown * size * 1.06 + bounce, -GUIDE_DISTANCE)
         guide.rotation.set(0.12, 0.5 + Math.sin(elapsed * 5) * 0.14, 0)
       },
     })

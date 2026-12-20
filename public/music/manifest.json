@@ -1,0 +1,38 @@
+{
+  "menu": {
+    "file": "menu.mp3",
+    "loopStart": 0.1,
+    "loopSeconds": 36.92310657596372,
+    "volume": 0.4
+  },
+  "farm": {
+    "file": "farm.mp3",
+    "loopStart": 0.1,
+    "loopSeconds": 40.0,
+    "volume": 0.22
+  },
+  "sky": {
+    "file": "sky.mp3",
+    "loopStart": 0.1,
+    "loopSeconds": 36.0,
+    "volume": 0.22
+  },
+  "train": {
+    "file": "train.mp3",
+    "loopStart": 0.1,
+    "loopSeconds": 41.73909297052154,
+    "volume": 0.22
+  },
+  "room": {
+    "file": "room.mp3",
+    "loopStart": 0.1,
+    "loopSeconds": 45.71430839002267,
+    "volume": 0.22
+  },
+  "story": {
+    "file": "story.mp3",
+    "loopStart": 0.1,
+    "loopSeconds": 43.63639455782313,
+    "volume": 0.22
+  }
+}

@@ -1,4 +1,5 @@
 import { voiceLines } from '../strings.js'
+import { languageCode } from './language.js'
 import { letterVoiceLines } from '../words/letterWords.js'
 import { countVoiceLines } from '../words/countWords.js'
 import { mazeVoiceLines } from '../words/mazeWords.js'
@@ -18,6 +19,12 @@ let audioContext = null
 let recordedClipKeys = new Set()
 let playingClip = null
 let latestSpeech = 0
+let musicTracks = {}
+let wantedMusicName = null
+let musicIsOn = true
+let playingMusic = null
+let musicIsSoftUntil = 0
+const decodedMusic = new Map()
 const decodedClips = new Map()
 const recordedSoundNames = [
   'cow',
@@ -41,6 +48,12 @@ const recordedSoundNames = [
 ]
 const recordedSounds = new Map()
 const RECORDED_SOUND_VOLUME = 0.8
+const SESSION_THAT_IGNORES_THE_SILENT_SWITCH = 'playback'
+const MUSIC_FOLDER = './music/'
+const CLIP_FOLDER = `./audio/${languageCode}/`
+const MUSIC_SHARE_UNDER_VOICE = 0.35
+const MUSIC_FADE_SECONDS = 0.6
+const MUSIC_SOFTEN_SECONDS = 0.15
 
 const note = { c5: 523, e5: 659, g5: 784, c6: 1047 }
 
@@ -156,15 +169,107 @@ export function unlockAudio() {
   const AudioContextClass = window.AudioContext ?? window.webkitAudioContext
   if (!AudioContextClass) return
   if (!audioContext) {
+    if (navigator.audioSession) navigator.audioSession.type = SESSION_THAT_IGNORES_THE_SILENT_SWITCH
     audioContext = new AudioContextClass()
     recordedSoundNames.forEach(loadRecordedSound)
+    startWantedMusic()
   }
-  if (audioContext.state === 'suspended') audioContext.resume()
+  resumeAudio()
+}
+
+export function resumeAudio() {
+  if (audioContext && audioContext.state !== 'running') audioContext.resume()
+}
+
+export function pauseAudio() {
+  if (audioContext?.state === 'running') audioContext.suspend()
+}
+
+export async function loadMusicList() {
+  try {
+    const response = await fetch(`${MUSIC_FOLDER}manifest.json`)
+    musicTracks = await response.json()
+  } catch {
+    musicTracks = {}
+  }
+  startWantedMusic()
+}
+
+export function playMusic(name) {
+  wantedMusicName = name
+  startWantedMusic()
+}
+
+export function stopMusic() {
+  wantedMusicName = null
+  fadeOutMusic()
+}
+
+export function setMusicOn(isOn) {
+  musicIsOn = isOn
+  if (isOn) startWantedMusic()
+  else fadeOutMusic()
+}
+
+async function startWantedMusic() {
+  const name = wantedMusicName
+  const track = musicTracks[name]
+  if (!audioContext || !musicIsOn || !track || playingMusic?.name === name) return
+  if (!decodedMusic.has(name)) decodedMusic.set(name, loadMusic(name, track))
+  const music = await decodedMusic.get(name)
+  if (!music || !musicIsOn || wantedMusicName !== name || playingMusic?.name === name) return
+  fadeOutMusic()
+  const source = audioContext.createBufferSource()
+  const gain = audioContext.createGain()
+  source.buffer = music
+  source.loop = true
+  source.loopStart = track.loopStart
+  source.loopEnd = track.loopStart + track.loopSeconds
+  gain.gain.value = 0
+  aimMusicLevel(gain, track.volume, MUSIC_FADE_SECONDS / 4)
+  source.connect(gain).connect(audioContext.destination)
+  source.start(0, track.loopStart)
+  playingMusic = { name, source, gain, volume: track.volume }
+}
+
+async function loadMusic(name, track) {
+  try {
+    const response = await fetch(`${MUSIC_FOLDER}${track.file}`)
+    return await audioContext.decodeAudioData(await response.arrayBuffer())
+  } catch {
+    decodedMusic.delete(name)
+    return null
+  }
+}
+
+function fadeOutMusic() {
+  if (!playingMusic) return
+  const { source, gain } = playingMusic
+  const now = audioContext.currentTime
+  gain.gain.cancelScheduledValues(now)
+  gain.gain.setTargetAtTime(0, now, MUSIC_FADE_SECONDS / 4)
+  source.stop(now + MUSIC_FADE_SECONDS)
+  playingMusic = null
+}
+
+function softenMusicFor(seconds) {
+  const now = audioContext.currentTime
+  musicIsSoftUntil = Math.max(musicIsSoftUntil, now + seconds)
+  if (!playingMusic) return
+  playingMusic.gain.gain.cancelScheduledValues(now)
+  aimMusicLevel(playingMusic.gain, playingMusic.volume, MUSIC_SOFTEN_SECONDS)
+}
+
+function aimMusicLevel(gain, volume, easeSeconds) {
+  const now = audioContext.currentTime
+  const isSoft = musicIsSoftUntil > now
+  gain.gain.setTargetAtTime(isSoft ? volume * MUSIC_SHARE_UNDER_VOICE : volume, now, easeSeconds)
+  if (isSoft) gain.gain.setTargetAtTime(volume, musicIsSoftUntil, MUSIC_SOFTEN_SECONDS * 2)
 }
 
 export async function loadRecordedClipList() {
   try {
-    const response = await fetch('./audio/manifest.json')
+    const response = await fetch(`${CLIP_FOLDER}manifest.json`)
     const manifest = await response.json()
     recordedClipKeys = new Set(manifest.clips)
   } catch {
@@ -194,6 +299,7 @@ function playRecordedSound(recording) {
   gain.gain.value = RECORDED_SOUND_VOLUME
   source.connect(gain).connect(audioContext.destination)
   source.start()
+  softenMusicFor(recording.duration)
 }
 
 export function say(voiceKey) {
@@ -266,11 +372,12 @@ async function playRecordedClip(voiceKey, speech) {
   playingClip.buffer = clip
   playingClip.connect(audioContext.destination)
   playingClip.start()
+  softenMusicFor(clip.duration)
 }
 
 async function loadClip(voiceKey) {
   try {
-    const response = await fetch(`./audio/${voiceKey}.mp3`)
+    const response = await fetch(`${CLIP_FOLDER}${voiceKey}.mp3`)
     return await audioContext.decodeAudioData(await response.arrayBuffer())
   } catch {
     decodedClips.delete(voiceKey)
@@ -280,6 +387,7 @@ async function loadClip(voiceKey) {
 
 export function stopSpeech() {
   latestSpeech += 1
+  musicIsSoftUntil = 0
   silenceVoice()
 }
 
@@ -291,13 +399,13 @@ function silenceVoice() {
 
 function speakWithBrowserVoice(text) {
   if (!('speechSynthesis' in window)) return
-  const albanianVoice = window.speechSynthesis
+  const languageVoice = window.speechSynthesis
     .getVoices()
-    .find((voice) => voice.lang.toLowerCase().startsWith('sq'))
-  if (!albanianVoice) return
+    .find((voice) => voice.lang.toLowerCase().startsWith(languageCode))
+  if (!languageVoice) return
   const utterance = new SpeechSynthesisUtterance(text)
-  utterance.voice = albanianVoice
-  utterance.lang = albanianVoice.lang
+  utterance.voice = languageVoice
+  utterance.lang = languageVoice.lang
   utterance.rate = 0.85
   window.speechSynthesis.cancel()
   window.speechSynthesis.speak(utterance)

@@ -1,0 +1,17 @@
+{
+  "appId": "com.dabadaba.app",
+  "appName": "Daba Daba",
+  "webDir": "dist",
+  "backgroundColor": "#9ad9ff",
+  "zoomEnabled": false,
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "allowsLinkPreview": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "hidden": true
+    }
+  }
+}

@@ -1,35 +1,38 @@
-const VOWELS = ['A', 'E', 'I', 'O', 'U', 'Y']
+import { words } from '../kit/language.js'
 
-export const letterFigures = [
-  { id: 'cow', emoji: '🐄', name: 'Lopa' },
-  { id: 'dog', emoji: '🐕', name: 'Qeni' },
-  { id: 'cat', emoji: '🐈', name: 'Macja' },
-  { id: 'sheep', emoji: '🐑', name: 'Delja' },
-  { id: 'duck', emoji: '🦆', name: 'Rosa' },
-  { id: 'ball', emoji: '⚽', name: 'Topi' },
-  { id: 'fish', emoji: '🐟', name: 'Peshku' },
-  { id: 'star', emoji: '⭐', name: 'Ylli' },
-  { id: 'heart', emoji: '❤️', name: 'Zemra' },
-  { id: 'moon', emoji: '🌙', name: 'Hëna' },
-  { id: 'banana', emoji: '🍌', name: 'Bananja' },
-  { id: 'carrot', emoji: '🥕', name: 'Karota' },
-  { id: 'egg', emoji: '🥚', name: 'Veza' },
-  { id: 'iceCream', emoji: '🍦', name: 'Akullorja' },
-  { id: 'clock', emoji: '🕐', name: 'Ora' },
-  { id: 'butterfly', emoji: '🦋', name: 'Flutura' },
-].map((figure) => ({ ...figure, letter: figure.name[0].toUpperCase() }))
+const figureEmojis = {
+  cow: '🐄',
+  dog: '🐕',
+  cat: '🐈',
+  sheep: '🐑',
+  duck: '🦆',
+  ball: '⚽',
+  fish: '🐟',
+  star: '⭐',
+  heart: '❤️',
+  moon: '🌙',
+  banana: '🍌',
+  carrot: '🥕',
+  egg: '🥚',
+  iceCream: '🍦',
+  clock: '🕐',
+  butterfly: '🦋',
+}
 
-export const extraWrongLetters = ['E', 'I', 'U', 'S']
+export const letterFigures = Object.entries(figureEmojis).map(([id, emoji]) => {
+  const name = words.letterFigureNames[id]
+  return { id, emoji, name, letter: name[0].toUpperCase() }
+})
 
-export const lookAlikeLetterGroups = ['OQ', 'PRB', 'VY', 'EF', 'IT']
+export const extraWrongLetters = words.extraWrongLetters
+
+export const lookAlikeLetterGroups = words.lookAlikeLetterGroups
 
 export function firstLetterQuestionText(figure) {
-  return `${figure.name}! Me çfarë fillon?`
+  return words.firstLetterQuestionText(figure.name)
 }
 
-export function findLetterText(letter) {
-  return `Gjej shkronjën ${letter}!`
-}
+export const findLetterText = words.findLetterText
 
 export function letterPraiseText(figure) {
   return `${figure.letter} — ${figure.name}!`
@@ -51,16 +54,12 @@ function voiceSlug(figureId) {
   return figureId.replace(/[A-Z]/g, (capital) => `-${capital.toLowerCase()}`)
 }
 
-function spokenLetterName(letter) {
-  return VOWELS.includes(letter) ? letter : `${letter}ë`
-}
-
 function buildLetterVoiceLines() {
   const lines = {}
   for (const figure of letterFigures) {
-    const spokenLetter = spokenLetterName(figure.letter)
+    const spokenLetter = words.spokenLetterName(figure.letter)
     lines[firstLetterVoiceKey(figure)] = firstLetterQuestionText(figure)
-    lines[findLetterVoiceKey(figure.letter)] = `Gjej shkronjën ${spokenLetter}!`
+    lines[findLetterVoiceKey(figure.letter)] = findLetterText(spokenLetter)
     lines[letterPraiseVoiceKey(figure)] = `${spokenLetter}! ${figure.name}!`
   }
   return lines
