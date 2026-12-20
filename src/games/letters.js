@@ -151,7 +151,7 @@ export function startLetters(stage) {
   let tiles = []
 
   paintSky(stage, { isIndoors: true })
-  prepareGrowth(stage, stage.root, growingToys)
+  prepareGrowth(stage, growingToys)
   pedestal.position.set(0, RUG_TOP + PEDESTAL_THICKNESS * PEDESTAL_SCALE, PEDESTAL_DEPTH)
   pedestal.scale.setScalar(PEDESTAL_SCALE)
   board.scale.setScalar(TILE_SCALE)

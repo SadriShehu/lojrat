@@ -16,7 +16,7 @@ import { loadRecordedClipList, stopSpeech, unlockAudio } from './kit/audio.js'
 import { showGuide } from './kit/mascot.js'
 import { objectPictureAddress } from './kit/objects.js'
 import { createStage } from './kit/stage.js'
-import { collectionTitle, galleryTitle, gameTitles } from './strings.js'
+import { collectionTitle, galleryTitle, gameTitles, homeLabel } from './strings.js'
 
 const MAXIMUM_PIXEL_RATIO = 2
 const LONGEST_FRAME_SECONDS = 0.1
@@ -46,6 +46,7 @@ const frameTimer = new THREE.Timer()
 let activeStage = null
 
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAXIMUM_PIXEL_RATIO))
+homeButton.setAttribute('aria-label', homeLabel)
 homeButton.style.backgroundImage = `url(${ROUND_PLATE_PICTURE})`
 homeButton.append(buildPicture(objectPictureAddress('house')))
 buildGallery()

@@ -68,7 +68,10 @@ export function loadModel(address) {
           resolve(file.scene)
         },
         undefined,
-        () => resolve(null),
+        () => {
+          loading.delete(address)
+          resolve(null)
+        },
       )
     })
     loading.set(address, loaded)

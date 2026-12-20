@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { playSound } from './audio.js'
-import { hop, scaleTo, wobble } from './motions.js'
+import { easeOutBack, hop, wobble } from './motions.js'
 import { loadModel, loadedModel } from './models.js'
 import { createShadeMaker } from './shade.js'
 import { burstStars } from './stars.js'
@@ -12,6 +12,7 @@ const SMALLEST_SHOWN_SIZE = 0.02
 const UNMEASURED_PROP = { reach: 1.5, height: 4 }
 const LAUNCH = { height: 6, seconds: 1.8 }
 const DRIVE = { reach: 1.6, seconds: 1.1 }
+const GROW_SECONDS = 0.6
 const playfulMoves = {
   rocket: launch,
   hotAirBalloon: launch,
@@ -92,6 +93,14 @@ export function buildProps(plan, shade = buildGroundShade) {
   return props
 }
 
+export function shrinkOutOfTheWay(thing, isInTheWay, deltaSeconds) {
+  const shown = THREE.MathUtils.damp(thing.userData.shown ?? 1, isInTheWay ? 0 : 1, CLEARING_SPEED, deltaSeconds)
+  const size = shown * (thing.userData.grown ?? 1)
+  thing.userData.shown = shown
+  thing.visible = size > SMALLEST_SHOWN_SIZE
+  thing.scale.setScalar(Math.max(size, SMALLEST_SHOWN_SIZE))
+}
+
 export function keepViewClear(stage, things, corridorShare = 1) {
   const viewAxis = new THREE.Vector3()
   const toThing = new THREE.Vector3()
@@ -106,10 +115,7 @@ export function keepViewClear(stage, things, corridorShare = 1) {
       const along = toThing.dot(viewAxis)
       const aside = Math.sqrt(Math.max(toThing.lengthSq() - along * along, 0))
       const isInTheWay = along > -reach && along < viewLength && aside < corridor + reach
-      const shown = THREE.MathUtils.damp(thing.userData.shown ?? 1, isInTheWay ? 0 : 1, CLEARING_SPEED, deltaSeconds)
-      thing.userData.shown = shown
-      thing.visible = shown > SMALLEST_SHOWN_SIZE
-      thing.scale.setScalar(Math.max(shown, SMALLEST_SHOWN_SIZE))
+      shrinkOutOfTheWay(thing, isInTheWay, deltaSeconds)
     }
   })
 }
@@ -126,8 +132,10 @@ export function makePlayful(stage, things) {
   for (const thing of things) stage.makeTappable(thing, play)
 }
 
-export function prepareGrowth(stage, parent, plan, things = null) {
-  growthPlans.set(stage, { parent, plan, things })
+export function prepareGrowth(stage, plan) {
+  const grownThings = []
+  growthPlans.set(stage, { plan, grownThings })
+  keepViewClear(stage, grownThings)
 }
 
 export async function growScenery(stage, levelNumber) {
@@ -138,11 +146,18 @@ export async function growScenery(stage, levelNumber) {
   const thing = buildProp(id, size)
   thing.position.set(x, y, z)
   thing.rotation.y = THREE.MathUtils.degToRad(turnDegrees)
-  thing.scale.setScalar(0.001)
-  growth.parent.add(thing)
+  thing.scale.setScalar(SMALLEST_SHOWN_SIZE)
+  thing.userData.grown = 0
+  stage.root.add(thing)
+  growth.grownThings.push(thing)
   playSound('chime')
   burstStars(stage, thing.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 1, 0)), 10)
-  await scaleTo(stage, thing, 1, { duration: 0.6 })
+  await stage.tween({
+    duration: GROW_SECONDS,
+    ease: easeOutBack,
+    update: (progress) => {
+      thing.userData.grown = progress
+    },
+  })
   makePlayful(stage, [thing])
-  growth.things?.push(thing)
 }

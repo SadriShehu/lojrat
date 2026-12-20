@@ -68,7 +68,7 @@ export function startBalloons(stage) {
   const plane = buildProp('plane', { height: PLANE.height, shade: null })
 
   paintSky(stage)
-  prepareGrowth(stage, stage.root, growingProps)
+  prepareGrowth(stage, growingProps)
   plane.rotation.y = Math.PI
   plane.position.set(-PLANE.reach, PLANE.lift, PLANE.depth)
   stage.root.add(buildLandBelow(), plane, ...floaters)
@@ -222,8 +222,12 @@ export function startBalloons(stage) {
     if (popsLeft === 0) return
     progress.reward()
     popsLeft -= 1
-    if (popsLeft === 0) celebrateColor()
-    else announceColor(balloon.userData.colorId)
+    if (popsLeft === 0) {
+      celebrateColor()
+      return
+    }
+    helper.hit()
+    announceColor(balloon.userData.colorId)
   }
 
   function announceColor(colorId) {

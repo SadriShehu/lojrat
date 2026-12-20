@@ -136,7 +136,7 @@ export function startFarm(stage) {
   scenery.add(...bushPlaces.map(([x, z]) => placed(buildBush(1.1), x, 0, z)))
   keepViewClear(stage, scenery.children)
   makePlayful(stage, scenery.children)
-  prepareGrowth(stage, scenery, growingProps)
+  prepareGrowth(stage, growingProps)
   stage.root.add(buildLandscape({ stage }), scenery, buildMeadowPlants({ stage, flowerCount: FLOWER_COUNT, area: flowerArea }))
   stage.root.add(...fenceRuns.map(buildFence), placed(buildPond(pondPlace.radius), pondPlace.x, 0, pondPlace.z))
   stage.root.add(placed(buildSun(), -9, 10, -18))
@@ -192,7 +192,8 @@ export function startFarm(stage) {
       gaitPhase: Math.random() * Math.PI,
       isEntering: true,
       isLeaving: false,
-      isBusy: false,
+      isCelebrating: false,
+      busyCount: 0,
     }
     animal.userData.restingHeight = 0
     herd.set(animal, walker)
@@ -237,7 +238,6 @@ export function startFarm(stage) {
   function sendAway(walker) {
     const exitSide = walker.animal.position.x < 0 ? -1 : 1
     walker.isLeaving = true
-    walker.isBusy = false
     walker.destination.set(exitSide * offscreenDistance(), 0, walker.animal.position.z)
     stage.removeTappable(walker.animal)
   }
@@ -260,6 +260,10 @@ export function startFarm(stage) {
     }
   }
 
+  function isBusy(walker) {
+    return walker.busyCount > 0
+  }
+
   function isPassingThrough(walker) {
     return walker.isEntering || walker.isLeaving
   }
@@ -276,7 +280,7 @@ export function startFarm(stage) {
     const sidestep = isPassing ? SIDESTEP_SHARE : 0
     const pushX = (offsetX - offsetZ * sidestep) * overlap
     const pushZ = (offsetZ + offsetX * sidestep) * overlap
-    const walkerShare = walker.isBusy ? 0 : neighbour.isBusy ? 1 : 0.5
+    const walkerShare = isBusy(walker) ? 0 : isBusy(neighbour) ? 1 : 0.5
     walker.animal.position.x -= pushX * walkerShare
     walker.animal.position.z -= pushZ * walkerShare
     neighbour.animal.position.x += pushX * (1 - walkerShare)
@@ -284,7 +288,7 @@ export function startFarm(stage) {
   }
 
   function moveWalker(walker, deltaSeconds, elapsedSeconds) {
-    if (walker.isBusy) return
+    if (isBusy(walker) && !walker.isEntering) return
     const { animal, destination } = walker
     const offsetX = destination.x - animal.position.x
     const offsetZ = destination.z - animal.position.z
@@ -296,7 +300,9 @@ export function startFarm(stage) {
       const stepLength = Math.min(distance, speed * deltaSeconds)
       animal.position.x += (offsetX / distance) * stepLength
       animal.position.z += (offsetZ / distance) * stepLength
-      animal.position.y = Math.abs(Math.sin(elapsedSeconds * GAIT_SPEED + walker.gaitPhase)) * GAIT_HEIGHT
+      if (!isBusy(walker)) {
+        animal.position.y = Math.abs(Math.sin(elapsedSeconds * GAIT_SPEED + walker.gaitPhase)) * GAIT_HEIGHT
+      }
       turnToward(animal, Math.atan2(offsetX, offsetZ), deltaSeconds)
       walker.walkSeconds += deltaSeconds
       if (walker.walkSeconds > LONGEST_WALK_SECONDS && !isInHurry) chooseDestination(walker)
@@ -309,6 +315,7 @@ export function startFarm(stage) {
       return
     }
     walker.isEntering = false
+    if (isBusy(walker)) return
     animal.position.y = 0
     turnToward(animal, 0, deltaSeconds)
     walker.restSeconds -= deltaSeconds
@@ -322,7 +329,7 @@ export function startFarm(stage) {
 
   function handleAnimalTap(animal) {
     const walker = herd.get(animal)
-    if (!walker || walker.isLeaving) return
+    if (!walker || walker.isLeaving || walker.isCelebrating) return
     if (walker.animalId === wantedAnimalId) {
       celebrateFoundAnimal(walker)
       return
@@ -357,9 +364,9 @@ export function startFarm(stage) {
   }
 
   async function hopInPlace(walker, hopShape) {
-    walker.isBusy = true
+    walker.busyCount += 1
     await hop(stage, walker.animal, hopShape)
-    walker.isBusy = false
+    walker.busyCount -= 1
   }
 
   async function celebrateFoundAnimal(walker) {
@@ -373,7 +380,8 @@ export function startFarm(stage) {
     say(`praise-${praiseIndex}`)
     burstStars(stage, walker.animal.position.clone().setY(1.4))
     showCaption({ picture: animalPictureAddress(walker.animalId), text: praiseWords[praiseIndex] })
-    walker.isBusy = true
+    walker.isCelebrating = true
+    walker.busyCount += 1
     await turnToViewer(walker.animal)
     showHappy(walker.animal, true)
     floatHearts(stage, walker.animal.position.clone().setY(walker.animal.userData.height))
@@ -381,7 +389,7 @@ export function startFarm(stage) {
     await hop(stage, walker.animal, { height: 0.6, duration: 0.4 })
     await stage.wait(0.9)
     showHappy(walker.animal, false)
-    walker.isBusy = false
+    walker.busyCount -= 1
     sendAway(walker)
 
     const newLevel = progress.takeLevelUp()
@@ -401,7 +409,7 @@ export function startFarm(stage) {
   }
 
   function hopWantedAnimal() {
-    const wantedWalker = stayingWalkers().find((walker) => walker.animalId === wantedAnimalId && !walker.isBusy)
+    const wantedWalker = stayingWalkers().find((walker) => walker.animalId === wantedAnimalId && !isBusy(walker))
     if (wantedWalker) hopInPlace(wantedWalker, { height: 0.5, duration: 0.4 })
   }
 

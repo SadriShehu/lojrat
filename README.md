@@ -33,6 +33,7 @@ The child cannot read, so the voice and small hints lead the game. The shared co
 - When the child taps a wrong balloon, shape, number or animal sign, the voice says its name and then asks the question again.
 - When the child waits for 15 seconds, the voice asks the question again.
 - After two wrong taps, or after 30 seconds, the correct answer hops or wobbles, and the friend of the child comes to point.
+- A correct tap starts the wait again and forgets the wrong taps. A child who plays well does not get a hint.
 - A tap on the caption at the top says the question again.
 
 ## Things that make the child want to play
@@ -104,7 +105,7 @@ Each texture repeats with no visible edge. To get this, each file is a small pic
 - The camera looks at each scene from an angle. Things that are far are small.
 - The child can turn the camera: a drag on the background moves the camera around the scene, all the way round, and up or down. A short tap is still a tap for the game.
 - The function `frameAround` of the stage puts the camera where a list of points fits on the screen. A game gives it the corners of a box around its scene, so the scene fits from each side.
-- When a tree, a house or other scenery comes between the camera and the play area, it shrinks out of the way. This is `keepViewClear` in `src/kit/props.js`. A wall of a room hides when the camera is behind it.
+- When a tree, a house or other scenery comes between the camera and the play area, it shrinks out of the way. This is `keepViewClear` in `src/kit/props.js`. The castle gate does the same when it hides the signs. A wall of a room hides when the camera is behind it.
 - The animals, the food, the blocks, the hedges and the scenery have a soft shadow below them. The shadows come from `src/kit/shade.js`.
 
 ### The maze

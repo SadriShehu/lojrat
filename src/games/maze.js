@@ -113,7 +113,7 @@ export function startMaze(stage) {
   paintSky(stage)
   stage.root.add(buildLandscape({ stage }))
   keepViewClear(stage, gardenThings)
-  prepareGrowth(stage, stage.root, growingProps)
+  prepareGrowth(stage, growingProps)
   stage.onResize(frameMaze)
   stage.onFrame(animateArrowsAndFood)
   playMaze()
@@ -164,7 +164,7 @@ export function startMaze(stage) {
     buildMazeScene()
     frameMaze()
     sayTask()
-    helper.ask({ repeat: sayTask })
+    helper.ask({ repeat: sayTask, showHint: hopHelpfulArrows })
     await scaleTo(stage, animal, animal.userData.walkingScale)
     await stage.wait(0.5)
     followCorridor()
@@ -323,10 +323,18 @@ export function startMaze(stage) {
       const there = cellPosition(exit)
       arrow.position.set(there.x, ARROW_HEIGHT, there.z)
       arrow.rotation.y = headingBetween(here, there)
+      arrow.userData.exit = exit
       mazeScene.add(arrow)
       stage.makeTappable(arrow, () => takeExit(exit), { radius: ARROW_HIT_RADIUS })
       return arrow
     })
+  }
+
+  function hopHelpfulArrows() {
+    const nextCell = maze.stepTowardGoal.get(trail.at(-1))
+    const rightArrows = arrows.filter((arrow) => arrow.userData.exit === nextCell)
+    const helpfulArrows = rightArrows.length > 0 ? rightArrows : arrows
+    helpfulArrows.forEach((arrow) => hop(stage, arrow, { height: 0.5, duration: 0.4 }))
   }
 
   function removeArrows() {
@@ -336,6 +344,7 @@ export function startMaze(stage) {
 
   async function takeExit(exit) {
     const here = trail.at(-1)
+    helper.hit()
     removeArrows()
     playSound('pop')
     if (maze.stepTowardGoal.get(here) === exit) progress.reward()

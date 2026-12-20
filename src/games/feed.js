@@ -121,7 +121,7 @@ export function startFeed(stage) {
     }
     keepViewClear(stage, scenery.children)
     makePlayful(stage, scenery.children)
-    prepareGrowth(stage, scenery, growingProps)
+    prepareGrowth(stage, growingProps)
     stage.root.add(scenery, buildFence(fenceCorners), buildBlanket(), cloud)
   }
 
@@ -210,6 +210,7 @@ export function startFeed(stage) {
 
     async function giveFood(food) {
       launchedCount += 1
+      helper.hit()
       const servingNumber = launchedCount
       stage.removeTappable(food)
       food.userData.shade.visible = false

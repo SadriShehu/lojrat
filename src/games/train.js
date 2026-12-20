@@ -196,7 +196,7 @@ export function startTrain(stage) {
     }
     keepViewClear(stage, scenery.children)
     makePlayful(stage, scenery.children)
-    prepareGrowth(stage, scenery, growingProps)
+    prepareGrowth(stage, growingProps)
   }
 
   function puffSmoke(engine) {

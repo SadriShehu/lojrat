@@ -1,4 +1,5 @@
 export const galleryTitle = 'Daba Daba'
+export const homeLabel = 'Kthehu te harta'
 
 export const gameTitles = {
   farm: 'Ferma e kafshëve',

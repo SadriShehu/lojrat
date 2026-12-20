@@ -125,7 +125,7 @@ export function startNumbers(stage) {
   let numberTiles = []
 
   paintSky(stage, { isIndoors: true })
-  prepareGrowth(stage, stage.root, growingToys)
+  prepareGrowth(stage, growingToys)
   stage.root.add(buildRoom(stage, ROOM))
   stage.onResize(layoutRound)
   layoutRound()

@@ -9,7 +9,14 @@ import { objectPictureAddress } from '../kit/objects.js'
 import { pickRandomExcept, shuffled } from '../kit/parts.js'
 import { buildPicture, createPictureTexture, loadPicture, pictureSizeInPixels } from '../kit/pictures.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
-import { buildProp, buildProps, keepViewClear, makePlayful, prepareGrowth } from '../kit/props.js'
+import {
+  buildProp,
+  buildProps,
+  keepViewClear,
+  makePlayful,
+  prepareGrowth,
+  shrinkOutOfTheWay,
+} from '../kit/props.js'
 import {
   buildBush,
   buildLandscape,
@@ -181,7 +188,7 @@ function buildDoors() {
     }
   })
 
-  doors.position.set(GATE.height * ARCH.middle, 0, GATE.z + GATE.height * ARCH.front)
+  doors.position.set(GATE.height * ARCH.middle, 0, GATE.height * ARCH.front)
   doors.userData.turn = (angle) => leaves.forEach(({ side, hinge }) => (hinge.rotation.y = side * angle))
   return doors
 }
@@ -197,6 +204,8 @@ export function startCastle(stage) {
   const progress = createProgress({ highestLevel: levels.length, pointsPerLevel: POINTS_PER_LEVEL })
   const helper = createHelper(stage)
   const doors = buildDoors()
+  const gate = buildProp('castleGate', { height: GATE.height, shade: null })
+  const gateway = placed(new THREE.Group().add(gate, doors), 0, 0, GATE.z)
   const signs = []
   let hiddenAnimalId = null
   let lastHiddenAnimalId = null
@@ -210,9 +219,8 @@ export function startCastle(stage) {
   scenery.add(...bushPlaces.map(([x, z]) => placed(buildBush(1.1), x, 0, z)))
   keepViewClear(stage, scenery.children)
   makePlayful(stage, scenery.children)
-  prepareGrowth(stage, scenery, growingProps)
-  stage.root.add(buildLandscape({ stage }), scenery, buildPath(), doors)
-  stage.root.add(placed(buildProp('castleGate', { height: GATE.height, shade: null }), 0, 0, GATE.z))
+  prepareGrowth(stage, growingProps)
+  stage.root.add(buildLandscape({ stage }), scenery, buildPath(), gateway)
   stage.root.add(buildMeadowPlants({ stage, flowerCount: FLOWER_COUNT, area: flowerArea, keepClear: clearPlaces }))
   stage.root.add(placed(buildSun(), -10, 13, -24))
   stage.makeTappable(doors, knock, { radius: GATE.height * ARCH.height * 0.6, height: GATE.height * ARCH.height * 0.5 })
@@ -223,6 +231,7 @@ export function startCastle(stage) {
     placeSigns()
   })
   stage.onFrame(turnSignsToViewer)
+  stage.onFrame((deltaSeconds) => shrinkOutOfTheWay(gateway, gateHidesTheGame(), deltaSeconds))
   startRound()
 
   function screenShape() {
@@ -300,6 +309,20 @@ export function startCastle(stage) {
     }
   }
 
+  function gateHidesTheGame() {
+    const eye = stage.camera.position
+    if (eye.z >= GATE.z) return false
+    const halfWidth = gate.userData.reach ?? 0
+    const signMiddle = signSize().height * SIGN.faceHeight
+    const places = [new THREE.Vector3(0, 0, STAGE_SPOT.z), ...signs.map((sign) => sign.position)]
+    return places.some((place) => {
+      const share = (GATE.z - eye.z) / (place.z - eye.z)
+      const across = THREE.MathUtils.lerp(eye.x, place.x, share)
+      const above = THREE.MathUtils.lerp(eye.y, place.y + signMiddle, share)
+      return Math.abs(across) < halfWidth && above < GATE.height
+    })
+  }
+
   function chooseOtherAnimals(count) {
     const isHard = progress.level >= HARD_LEVEL
     const family = soundFamilies.find((members) => members.includes(hiddenAnimalId)) ?? []
@@ -346,6 +369,7 @@ export function startCastle(stage) {
     stage.tween({
       duration: DOOR.rattleSeconds,
       update: (progress) => {
+        if (!isListening) return
         doors.userData.turn(Math.abs(Math.sin(progress * Math.PI * 5)) * DOOR.rattleTurn * (1 - progress))
       },
     })
@@ -360,7 +384,7 @@ export function startCastle(stage) {
   }
 
   function floatNotes() {
-    const start = doors.position.clone().add(new THREE.Vector3(0, GATE.height * ARCH.height * 0.55, 0.5))
+    const start = doors.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, GATE.height * ARCH.height * 0.55, 0.5))
     for (let index = 0; index < NOTE.count; index++) {
       const note = new THREE.Sprite(
         new THREE.SpriteMaterial({
@@ -392,11 +416,11 @@ export function startCastle(stage) {
     }
   }
 
-  function hopRightSign() {
+  function hopRightSign({ afterMiss }) {
     const rightSign = signs.find((sign) => sign.userData.animalId === hiddenAnimalId)
     if (!rightSign) return
     hop(stage, rightSign, { height: 0.6, duration: 0.45 })
-    soundFromGate()
+    if (!afterMiss) soundFromGate()
   }
 
   function handleSignTap(sign) {

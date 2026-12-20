@@ -10,9 +10,9 @@ const GUIDE_SECONDS = 1.8
 export function createHelper(stage) {
   let question = null
 
-  function giveHint() {
+  function giveHint({ afterMiss = false } = {}) {
     showGuide(stage, 'point', GUIDE_SECONDS)
-    question.showHint()
+    question.showHint({ afterMiss })
   }
 
   function startWaiting() {
@@ -43,11 +43,16 @@ export function createHelper(stage) {
         repeat()
       })
     },
+    hit() {
+      if (!question) return
+      question.misses = 0
+      startWaiting()
+    },
     miss() {
       if (!question) return
       question.misses += 1
       startWaiting()
-      if (question.misses >= MISSES_BEFORE_HINT) giveHint()
+      if (question.misses >= MISSES_BEFORE_HINT) giveHint({ afterMiss: true })
     },
     done() {
       question = null
