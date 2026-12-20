@@ -14,10 +14,14 @@ function restingHeightOf(object) {
 
 export function hop(stage, object, { height = 0.6, duration = 0.45 } = {}) {
   const restingHeight = restingHeightOf(object)
+  const shade = object.userData.shade
+  const shadeRestingHeight = shade ? restingHeightOf(shade) : 0
   return stage.tween({
     duration,
     update: (progress) => {
-      object.position.y = restingHeight + Math.sin(progress * Math.PI) * height
+      const lift = Math.sin(progress * Math.PI) * height
+      object.position.y = restingHeight + lift
+      if (shade) shade.position.y = shadeRestingHeight - lift / object.scale.y
     },
   })
 }

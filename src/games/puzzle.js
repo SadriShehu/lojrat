@@ -1,21 +1,29 @@
 import * as THREE from 'three'
+import { animalIds, animalPictureAddress } from '../kit/animals.js'
 import { playSound, say } from '../kit/audio.js'
 import { showCaption } from '../kit/caption.js'
 import { easeInQuad, easeOutCubic, hop, scaleTo, wobble } from '../kit/motions.js'
+import { objectIds, objectPictureAddress } from '../kit/objects.js'
 import { part, box, pickRandom, shuffled } from '../kit/parts.js'
+import { buildProps } from '../kit/props.js'
+import { loadPicture } from '../kit/pictures.js'
 import { announceLevel, createProgress } from '../kit/progress.js'
+import { buildRoom, buildTable, RUG_TOP } from '../kit/rooms.js'
 import { paintSky } from '../kit/scenery.js'
+import { createShadeMaker } from '../kit/shade.js'
+import { boxCorners } from '../kit/stage.js'
 import { burstStars } from '../kit/stars.js'
 import { figureCaption, puzzleFigures, puzzleStartIcon, puzzleStartText } from '../words/puzzleWords.js'
 
 const POINTS_PER_LEVEL = 10
-const HINT_AFTER_MISSES = 2
+const HINT_AFTER_MISSES = 1
 
 const TILE_PIXELS = 256
 const TILE_BODY_SIZE = 0.98
 const TILE_FACE_SIZE = 0.93
 const TILE_DEPTH = 0.1
 const EMOJI_FILL = 0.92
+const PICTURE_FILL = 0.86
 const EMOJI_FONT = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif'
 const DOT_COLORS = ['#ffffff', '#ff8fc7', '#7fe0ff', '#ffd93b', '#9be28a', '#ffb066']
 const DOTS_PER_TILE = 2
@@ -26,9 +34,53 @@ const HELD_SCALE = 0.96
 const BLOCK_GAP = 0.7
 const VIEW_MARGIN = 0.4
 const SMALLEST_VIEW_WIDTH = 3.2
-const SMALLEST_VIEW_HEIGHT = 4
+const SMALLEST_VIEW_HEIGHT = 2.6
 const PORTRAIT_TOP_BAND_PIXELS = 152
 const LANDSCAPE_TOP_BAND_PIXELS = 104
+const VIEW_DIRECTION = new THREE.Vector3(0, -0.7, 1)
+const BOARD_UP = new THREE.Vector3(0, 0, 1)
+const TABLE = { height: 2.6, edge: { across: 1, along: 0.9 } }
+const ROOM_SHIFT = 6.5
+const SIDE_ROOM = 1.3
+const TABLE_DROP = 0.1
+const ROOM = {
+  wallColors: ['#ddd0ee', '#efe6f7'],
+  accentColor: '#a98fd6',
+  rug: { color: '#b9a3dd', width: 22, depth: 15, z: -ROOM_SHIFT },
+  walls: {
+    back: [
+      { id: 'window', height: 4.4, x: -6, lift: 3 },
+      { id: 'window', height: 4.4, x: 6, lift: 3 },
+      { picture: './ui/covers/puzzle.webp', width: 4.4, x: 0, lift: 5.4 },
+      { flags: { fromX: -13.5, toX: 13.5 }, lift: 9.2 },
+      { id: 'bookshelf', height: 3.2, x: 11, z: 0.9 },
+      { id: 'toyChest', height: 2.3, x: -11.8, z: 1.5, turnDegrees: 15 },
+      { id: 'easel', height: 3.7, x: 0, z: 2, turnDegrees: 0 },
+    ],
+    left: [
+      { id: 'door', height: 7.4, x: 7 },
+      { id: 'rockingHorse', height: 2.8, x: -4, z: 2.2, turnDegrees: 180 },
+      { id: 'plant', height: 2.5, x: 12.6, z: 1.3 },
+    ],
+    right: [
+      { id: 'window', height: 4.4, x: -2, lift: 3 },
+      { id: 'kidsTable', height: 1.8, x: 6, z: 2.6 },
+      { id: 'plant', height: 2.5, x: -12.6, z: 1.3 },
+    ],
+    front: [
+      { id: 'window', height: 4.4, x: -7, lift: 3 },
+      { id: 'window', height: 4.4, x: 7, lift: 3 },
+    ],
+  },
+}
+const VIEW_BOTTOM_SHARE = 0.03
+const VIEW_SIDE_SHARE = 0.02
+const TABLE_SHADE = { color: '#4a3322', strength: 0.5, lying: false }
+const TABLE_SHADE_SPREAD = 0.5
+const TABLE_SHADE_SHIFT = { x: -0.06, y: -0.1 }
+const RUG_SHADE = { color: '#4a3324', strength: 0.36 }
+const RUG_SHADE_SPREAD = 1.2
+const RUG_HEIGHT = RUG_TOP - TABLE.height
 
 const PLACED_HEIGHT = 0.06
 const LOOSE_HEIGHT = 0.2
@@ -42,9 +94,11 @@ const levels = [
   { columns: 2, rows: 2, ghostOpacity: 0.4 },
   { columns: 3, rows: 2, ghostOpacity: 0.38 },
   { columns: 3, rows: 3, ghostOpacity: 0.36 },
-  { columns: 4, rows: 3, ghostOpacity: 0.34 },
-  { columns: 4, rows: 3, ghostOpacity: 0.16 },
+  { columns: 3, rows: 3, ghostOpacity: 0.26 },
+  { columns: 3, rows: 3, ghostOpacity: 0.16 },
 ]
+
+const buildRugShade = createShadeMaker(RUG_SHADE)
 
 export function startPuzzle(stage) {
   const progress = createProgress({ highestLevel: levels.length, pointsPerLevel: POINTS_PER_LEVEL })
@@ -61,7 +115,10 @@ export function startPuzzle(stage) {
   let heldPiece = null
   let drag = null
 
-  paintSky(stage)
+  paintSky(stage, { isIndoors: true })
+  const setting = buildSetting()
+  let table = null
+  stage.root.add(setting)
   for (const [eventName, listener] of Object.entries(pointerListeners)) {
     stage.canvas.addEventListener(eventName, listener)
   }
@@ -75,6 +132,35 @@ export function startPuzzle(stage) {
   stage.onFrame(pulseHeldPiece)
   say('puzzle-start')
   playRound()
+
+  function buildSetting() {
+    const setting = new THREE.Group()
+    const room = buildRoom(stage, ROOM)
+    room.position.set(0, -TABLE.height, ROOM_SHIFT)
+    setting.add(room)
+    setting.rotation.x = Math.PI / 2
+    setting.position.z = -TABLE_DROP
+    return setting
+  }
+
+  function setTable(width, depth) {
+    if (table) stage.discard(table)
+    const sideReach = width / 2 + 1.2
+    table = buildTable({ width, depth, height: TABLE.height })
+    table.add(
+      buildRugShade(width * RUG_SHADE_SPREAD, depth * RUG_SHADE_SPREAD, 0, RUG_HEIGHT, 0),
+      buildProps(
+        [
+          { id: 'teddy', height: 2.5, x: -sideReach, y: RUG_HEIGHT, z: -depth / 2 + 0.4, turnDegrees: 35 },
+          { id: 'rocket', height: 3.1, x: sideReach, y: RUG_HEIGHT, z: -depth / 2 + 0.2 },
+          { id: 'toyCar', height: 1.1, x: sideReach + 0.3, y: RUG_HEIGHT, z: depth / 2, turnDegrees: -50 },
+          { id: 'abacus', height: 1.9, x: -sideReach - 0.2, y: RUG_HEIGHT, z: depth / 2 - 0.2, turnDegrees: 70 },
+        ],
+        buildRugShade,
+      ),
+    )
+    setting.add(table)
+  }
 
   function nextFigure() {
     if (upcomingFigures.length === 0) {
@@ -106,17 +192,20 @@ export function startPuzzle(stage) {
     const bandPixels = portrait ? PORTRAIT_TOP_BAND_PIXELS : LANDSCAPE_TOP_BAND_PIXELS
     const bandFraction = bandPixels / Math.max(stage.canvas.clientHeight, bandPixels * 2)
 
-    stage.fitView({
-      target: new THREE.Vector3(0, 0, 0),
-      direction: new THREE.Vector3(0, 0, 1),
-      width: Math.max(contentWidth + VIEW_MARGIN * 2, SMALLEST_VIEW_WIDTH),
-      height: Math.max(contentHeight + VIEW_MARGIN * 2, SMALLEST_VIEW_HEIGHT) / (1 - bandFraction),
+    const halfWidth = Math.max(contentWidth + VIEW_MARGIN * 2, SMALLEST_VIEW_WIDTH) / 2 + SIDE_ROOM
+    const halfHeight = Math.max(contentHeight + VIEW_MARGIN * 2, SMALLEST_VIEW_HEIGHT) / 2
+    setTable(contentWidth + TABLE.edge.across * 2, contentHeight + TABLE.edge.along * 2)
+    const corners = boxCorners([-halfWidth, -halfHeight, 0], [halfWidth, halfHeight, HELD_HEIGHT])
+    stage.frameAround(corners, VIEW_DIRECTION, {
+      top: bandFraction,
+      bottom: VIEW_BOTTOM_SHARE,
+      side: VIEW_SIDE_SHARE,
+      upward: BOARD_UP,
     })
 
-    const centerY = (-stage.visibleSize.height * bandFraction) / 2
-    const trayCenter = new THREE.Vector3(0, centerY, 0)
-    round.stageCenter.set(0, centerY, 0)
-    round.boardCenter.set(0, centerY, 0)
+    const trayCenter = new THREE.Vector3()
+    round.stageCenter.set(0, 0, 0)
+    round.boardCenter.set(0, 0, 0)
     if (portrait) {
       round.boardCenter.y += (contentHeight - rows) / 2
       trayCenter.y -= (contentHeight - trayHeight) / 2
@@ -191,6 +280,7 @@ export function startPuzzle(stage) {
     const point = pointOnPlane(event, 0)
     const piece = loosePieceAt(point)
     if (piece) {
+      stage.stopTurning()
       hold(piece)
       drag = { pointerId: event.pointerId, piece, startX: event.clientX, startY: event.clientY, moved: false }
       stage.canvas.setPointerCapture?.(event.pointerId)
@@ -198,6 +288,7 @@ export function startPuzzle(stage) {
     }
     const slot = slotAt(point)
     if (!heldPiece || !slot || slot.filled) return
+    stage.stopTurning()
     const pieceToPlace = heldPiece
     heldPiece = null
     tryPlace(pieceToPlace, slot)
@@ -283,7 +374,6 @@ export function startPuzzle(stage) {
   async function bounceBack(piece) {
     piece.misses += 1
     playSound('nudge')
-    progress.penalize()
     await wobble(stage, piece.tile)
     piece.tile.rotation.z = 0
     await sendHome(piece)
@@ -301,7 +391,7 @@ export function startPuzzle(stage) {
     playSound('chime')
     if (figure.sound) playSound(figure.sound)
     say(`puzzle-${figure.id}`)
-    showCaption({ icon: figure.emoji, text: figureCaption(figure) })
+    showCaption({ icon: figure.emoji, picture: figurePictureAddress(figure) ?? '', text: figureCaption(figure) })
     await glide(board, finishedRound.stageCenter, { scale: 1, duration: 0.35 })
     burstStars(stage, board.position.clone().setZ(1), 20)
     await hop(stage, board, { height: 0.45, duration: 0.5 })
@@ -347,6 +437,7 @@ function buildRound(figure, { columns, rows, ghostOpacity }) {
   const ghost = flatPanel(columns, rows, { map: picture, opacity: ghostOpacity })
   const hintMarker = flatPanel(1, 1, { color: '#ffd93b', opacity: 0.5 })
   const trayPlate = flatPanel(columns * TRAY_PITCH + 0.2, rows * TRAY_PITCH + 0.2, { color: '#ffffff', opacity: 0.3 })
+  const buildShade = createShadeMaker(TABLE_SHADE)
   const slots = []
 
   for (let row = 0; row < rows; row++) {
@@ -383,8 +474,19 @@ function buildRound(figure, { columns, rows, ghostOpacity }) {
   ghost.position.z = -0.01
   hintMarker.visible = false
   trayPlate.position.z = -0.03
-  board.add(frame, ghost, ...buildGridLines(columns, rows), hintMarker)
+  board.add(buildShadeBehind(columns, rows), frame, ghost, ...buildGridLines(columns, rows), hintMarker)
+  trayPlate.add(buildShadeBehind(columns * TRAY_PITCH, rows * TRAY_PITCH))
   group.add(board, trayPlate)
+
+  function buildShadeBehind(width, height) {
+    return buildShade(
+      width + TABLE_SHADE_SPREAD * 2,
+      height + TABLE_SHADE_SPREAD * 2,
+      TABLE_SHADE_SHIFT.x,
+      TABLE_SHADE_SHIFT.y,
+      -0.05,
+    )
+  }
 
   return {
     columns,
@@ -449,15 +551,29 @@ function drawPicture(figure, columns, rows) {
   canvas.width = columns * TILE_PIXELS
   canvas.height = rows * TILE_PIXELS
   const context = canvas.getContext('2d')
-  paintBackdrop(context, canvas, figure.backgroundColor)
+  paintPictureGround(context, canvas, figure.backgroundColor)
   paintDots(context, columns, rows)
-  paintEmoji(context, canvas, figure.emoji)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
+  const pictureAddress = figurePictureAddress(figure)
+  if (!pictureAddress) {
+    paintEmoji(context, canvas, figure.emoji)
+    return texture
+  }
+  loadPicture(pictureAddress).then((image) => {
+    paintFigure(context, canvas, image)
+    texture.needsUpdate = true
+  })
   return texture
 }
 
-function paintBackdrop(context, canvas, backgroundColor) {
+function figurePictureAddress(figure) {
+  if (animalIds.includes(figure.id)) return animalPictureAddress(figure.id)
+  if (objectIds.includes(figure.id)) return objectPictureAddress(figure.id)
+  return null
+}
+
+function paintPictureGround(context, canvas, backgroundColor) {
   const shade = context.createLinearGradient(0, 0, 0, canvas.height)
   shade.addColorStop(0, 'rgba(255, 255, 255, 0.45)')
   shade.addColorStop(1, 'rgba(0, 0, 0, 0.12)')
@@ -487,6 +603,13 @@ function paintDots(context, columns, rows) {
     }
   }
   context.globalAlpha = 1
+}
+
+function paintFigure(context, canvas, image) {
+  const widthShare = image.naturalWidth / image.naturalHeight
+  const height = Math.min(canvas.height, canvas.width / widthShare) * PICTURE_FILL
+  const width = height * widthShare
+  context.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height)
 }
 
 function paintEmoji(context, canvas, emoji) {
