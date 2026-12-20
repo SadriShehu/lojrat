@@ -346,7 +346,7 @@ The game has three languages: Albanian (`sq`), English (`en`) and German (`de`).
 - The letters game uses the first letter of the word in the chosen language. For example, the cow is L (Lopa) in Albanian, C (Cow) in English and K (Kuh) in German. So each language has its own letters and its own wrong letters.
 - German words have an article where a child learns it with the word, for example "Die Kuh!".
 
-Each language has three things that are not text in the code:
+Each language has four things that are not text in the code:
 
 | What | Where |
 | --- | --- |
