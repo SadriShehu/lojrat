@@ -409,7 +409,7 @@ Each phrase is an MP3 file in `public/audio/<language>/`. The file `manifest.jso
 
 | Language | Files | Voice |
 | --- | --- | --- |
-| Albanian | 319 | a copy of the voice of a person who speaks Albanian; Sistemi diellor: Isabella, a voice made on the Mac (see below) |
+| Albanian | 319 | a copy of the voice of a person who speaks Albanian; Sistemi diellor: Kore, a voice of Google's Gemini TTS (see below) |
 | English | 242 | "Bella", a voice of ElevenLabs |
 | German | 241 | "Rika Sturm", a voice from the ElevenLabs voice library |
 
@@ -421,17 +421,15 @@ Note: a speech-to-text model checked each file against its text. Nobody has list
 
 Note: the phrases of Sistemi diellor (keys that start with `solar-`) have files in Albanian only. In English and in German the browser reads them until they have files.
 
-### A voice made on the Mac
+### The voice of Sistemi diellor
 
-The Albanian phrases of Sistemi diellor were made with [local-voice](https://github.com/sadrishehu/local-voice), which runs on the Mac and costs nothing. The voice is Isabella: Kokoro shqip by Llafazani, a model made for Albanian, with the voice `bf_isabella` of Kokoro-82M mixed with its voice Dardan. Both models are Apache 2.0. The voice is not the voice of a real person.
+The Albanian phrases of Sistemi diellor were made with Gemini TTS of Google (the model `gemini-2.5-pro-tts`, the voice Kore), with this direction for the delivery:
 
-```sh
-node tools/voice-clips.mjs sq --list                 # the phrases that have no file
-node tools/voice-clips.mjs sq --voice isabella       # record them, and add them to the manifest
-node tools/voice-clips.mjs sq --voice isabella --only solar-fact-earth --force   # record one again
-```
+> A warm, cheerful young woman speaks standard Albanian to a child of 3 years, like a kind kindergarten teacher: excited and smiling, clear, not too fast, with natural Albanian stress and short vowels.
 
-The script needs `voice` with Albanian (`./setup.sh --shqip` in local-voice). Each file is an MP3 at 44.1 kHz and 64 kb/s, at the same loudness as the other files (-17 LUFS). A name from another language must be spelled as it is said: `tools/spoken.sq.json` gives the text to say for such a phrase, for example "Habëll" for Hubble. The caption does not change.
+Each file was cut to the words and brought to the loudness of the other files (-17 LUFS), as an MP3 at 44.1 kHz and 64 kb/s. The game does not call Google: the files are in `public/audio/sq/` like the other clips. The voice is not the voice of a real person.
+
+`tools/voice-clips.mjs` records the phrases that have no file with a voice that runs on the Mac, [local-voice](https://github.com/sadrishehu/local-voice) (`node tools/voice-clips.mjs sq --list` shows them), and adds them to the manifest. `tools/spoken.sq.json` gives the text that is said where it differs from the caption, for both ways of recording: a name from another language as it is said ("Habëll" for Hubble), and letters by their Albanian names ("gë, pë, së" for GPS).
 
 To change a phrase or to add one:
 
