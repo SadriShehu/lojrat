@@ -409,7 +409,7 @@ Each phrase is an MP3 file in `public/audio/<language>/`. The file `manifest.jso
 
 | Language | Files | Voice |
 | --- | --- | --- |
-| Albanian | 249 | a copy of the voice of a person who speaks Albanian |
+| Albanian | 319 | a copy of the voice of a person who speaks Albanian; Sistemi diellor: Isabella, a voice made on the Mac (see below) |
 | English | 242 | "Bella", a voice of ElevenLabs |
 | German | 241 | "Rika Sturm", a voice from the ElevenLabs voice library |
 
@@ -419,7 +419,19 @@ Note: all the voices are AI voices (ElevenLabs, model Eleven v4). Eleven v4 does
 
 Note: a speech-to-text model checked each file against its text. Nobody has listened to all the English and German files.
 
-Note: the phrases of Sistemi diellor have no files yet, in any language. Their keys start with `solar-`. Until they have files, the browser reads them in English and in German. Most devices have no Albanian voice, so in Albanian these phrases are silent and the picture in the caption shows what to find.
+Note: the phrases of Sistemi diellor (keys that start with `solar-`) have files in Albanian only. In English and in German the browser reads them until they have files.
+
+### A voice made on the Mac
+
+The Albanian phrases of Sistemi diellor were made with [local-voice](https://github.com/sadrishehu/local-voice), which runs on the Mac and costs nothing. The voice is Isabella: Kokoro shqip by Llafazani, a model made for Albanian, with the voice `bf_isabella` of Kokoro-82M mixed with its voice Dardan. Both models are Apache 2.0. The voice is not the voice of a real person.
+
+```sh
+node tools/voice-clips.mjs sq --list                 # the phrases that have no file
+node tools/voice-clips.mjs sq --voice isabella       # record them, and add them to the manifest
+node tools/voice-clips.mjs sq --voice isabella --only solar-fact-earth --force   # record one again
+```
+
+The script needs `voice` with Albanian (`./setup.sh --shqip` in local-voice). Each file is an MP3 at 44.1 kHz and 64 kb/s, at the same loudness as the other files (-17 LUFS). A name from another language must be spelled as it is said: `tools/spoken.sq.json` gives the text to say for such a phrase, for example "Habëll" for Hubble. The caption does not change.
 
 To change a phrase or to add one:
 
