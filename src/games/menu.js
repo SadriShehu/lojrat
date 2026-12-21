@@ -21,6 +21,7 @@ import {
   landHeightAt,
   paintSky,
 } from '../kit/scenery.js'
+import { bodyPictureAddress } from '../kit/space.js'
 import { boxCorners } from '../kit/stage.js'
 import { burstStars } from '../kit/stars.js'
 import { buildGlyphTile } from '../kit/tiles.js'
@@ -28,8 +29,8 @@ import { buildGlyphTile } from '../kit/tiles.js'
 const LOGO_FOLDER = `./ui/logos/${languageCode}`
 const GRAND_PLACE_ID = 'castle'
 const LANES = {
-  wide: { columns: 6, across: 5, apart: 9.6, rise: 2.2 },
-  long: { columns: 6, across: 6.4, apart: 8.8, rise: 1.8 },
+  wide: { columns: 7, across: 5, apart: 9.6, rise: 2.2 },
+  long: { columns: 7, across: 6.4, apart: 8.8, rise: 1.8 },
   tall: { columns: 2, across: 6.2, apart: 7.8, rise: 0.9 },
 }
 const LONG_SCREEN_ASPECT = 1.9
@@ -165,6 +166,14 @@ function buildMazeGate() {
   return gate
 }
 
+function buildSpacePort() {
+  const port = buildProps([{ id: 'rocket', height: 2.2, x: -0.75, z: 0.3, turnDegrees: 15 }])
+  const planet = buildPicture(bodyPictureAddress('saturn'), { span: 2.2, anchor: 'center' })
+  planet.position.set(0.85, 1.5, -0.2)
+  port.add(planet)
+  return port
+}
+
 function buildTrophyStand() {
   const stand = new THREE.Group()
   const shown = collectedAnimalIds().slice(-3)
@@ -204,6 +213,7 @@ const placeBuilders = {
   maze: buildMazeGate,
   puzzle: buildPuzzleTable,
   memory: buildCardPair,
+  solar: buildSpacePort,
   castle: () => buildProps([
     { id: 'castle', height: 5, z: -0.6 },
     { id: 'dragon', height: 1.8, x: 2.7, z: 1.5, turnDegrees: -30 },

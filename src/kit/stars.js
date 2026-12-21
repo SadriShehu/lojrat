@@ -5,10 +5,11 @@ import { easeOutCubic } from './motions.js'
 const STAR_COLORS = [0xffd93b, 0xffffff, 0xff8fc7, 0x7fe0ff]
 const HEART_COLORS = [0xff5c8a, 0xff8fb8, 0xe53935]
 
-export function burstStars(stage, position, starCount = 14) {
+export function burstStars(stage, position, starCount = 14, burstSize = 1) {
   const burst = new THREE.Group()
   const geometry = createShapeGeometry('star', 0.08)
   burst.position.copy(position)
+  burst.scale.setScalar(burstSize)
   burst.quaternion.copy(stage.camera.quaternion)
   stage.root.add(burst)
 

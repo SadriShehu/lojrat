@@ -50,7 +50,8 @@ function brighten(model, address) {
   model.traverse((piece) => {
     if (!piece.isMesh) return
     if (repaintPlan && piece.material.map) repaint(piece.material.map, repaintPlan)
-    piece.material.emissive.set(MODEL_GLOW_COLOR)
+    if (piece.material.map) piece.material.emissive.set(MODEL_GLOW_COLOR)
+    else piece.material.emissive.copy(piece.material.color)
     piece.material.emissiveMap = piece.material.map
     piece.material.emissiveIntensity = MODEL_GLOW
   })

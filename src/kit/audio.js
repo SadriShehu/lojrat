@@ -5,6 +5,7 @@ import { countVoiceLines } from '../words/countWords.js'
 import { mazeVoiceLines } from '../words/mazeWords.js'
 import { memoryVoiceLines } from '../words/memoryWords.js'
 import { puzzleVoiceLines } from '../words/puzzleWords.js'
+import { solarVoiceLines } from '../words/solarWords.js'
 
 const allVoiceLines = {
   ...voiceLines,
@@ -13,6 +14,7 @@ const allVoiceLines = {
   ...mazeVoiceLines,
   ...memoryVoiceLines,
   ...puzzleVoiceLines,
+  ...solarVoiceLines,
 }
 
 let audioContext = null
@@ -54,6 +56,8 @@ const CLIP_FOLDER = `./audio/${languageCode}/`
 const MUSIC_SHARE_UNDER_VOICE = 0.35
 const MUSIC_FADE_SECONDS = 0.6
 const MUSIC_SOFTEN_SECONDS = 0.15
+const SPOKEN_PAUSE_SECONDS = 0.6
+const SPOKEN_LETTER_SECONDS = 0.08
 
 const note = { c5: 523, e5: 659, g5: 784, c6: 1047 }
 
@@ -67,6 +71,15 @@ const soundRecipes = {
   ],
   boing: [{ type: 'sine', from: 230, to: 540, duration: 0.2, volume: 0.25 }],
   nudge: [{ type: 'sine', from: 310, to: 230, duration: 0.16, volume: 0.14 }],
+  twinkle: [
+    { type: 'sine', from: note.g5, duration: 0.18, volume: 0.2 },
+    { type: 'sine', from: note.c6, duration: 0.5, volume: 0.2, delay: 0.09 },
+  ],
+  rocket: [
+    { type: 'sawtooth', from: 45, to: 150, duration: 3.6, volume: 0.3, lowpass: 320, vibratoRate: 23, vibratoDepth: 14 },
+    { type: 'square', from: 34, to: 90, duration: 3.6, volume: 0.2, lowpass: 240, vibratoRate: 31, vibratoDepth: 12 },
+  ],
+  whoosh: [{ type: 'sawtooth', from: 90, to: 260, duration: 0.9, volume: 0.14, lowpass: 500, vibratoRate: 27, vibratoDepth: 20 }],
   chime: [
     { type: 'sine', from: note.c5, duration: 0.22, volume: 0.25 },
     { type: 'sine', from: note.e5, duration: 0.22, volume: 0.25, delay: 0.1 },
@@ -268,6 +281,7 @@ function aimMusicLevel(gain, volume, easeSeconds) {
 }
 
 export async function loadRecordedClipList() {
+  window.speechSynthesis?.getVoices()
   try {
     const response = await fetch(`${CLIP_FOLDER}manifest.json`)
     const manifest = await response.json()
@@ -308,6 +322,7 @@ export function say(voiceKey) {
     playRecordedClip(voiceKey, latestSpeech)
     return
   }
+  silenceVoice()
   speakWithBrowserVoice(allVoiceLines[voiceKey])
 }
 
@@ -407,6 +422,7 @@ function speakWithBrowserVoice(text) {
   utterance.voice = languageVoice
   utterance.lang = languageVoice.lang
   utterance.rate = 0.85
+  if (audioContext) softenMusicFor(SPOKEN_PAUSE_SECONDS + text.length * SPOKEN_LETTER_SECONDS)
   window.speechSynthesis.cancel()
   window.speechSynthesis.speak(utterance)
 }

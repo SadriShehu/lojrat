@@ -72,6 +72,7 @@ const skyMoods = {
   day: { top: '#63bdfb', horizon: '#d3f0ff', haze: '#d9f1ff', light: '#ffffff', strength: 1, pictureTint: '#ffffff', hasStars: false },
   sunset: { top: '#6f86d6', horizon: '#ffd2a3', haze: '#ffe2c6', light: '#ffe3c8', strength: 0.96, pictureTint: '#ffe9d9', hasStars: false },
   night: { top: '#17245f', horizon: '#5468b8', haze: '#46579f', light: '#c6d0ff', strength: 0.8, pictureTint: '#b9c2ee', hasStars: true },
+  space: { top: '#060a26', horizon: '#131b4d', haze: '#131b4d', light: '#ffffff', strength: 0.9, pictureTint: '#ffffff', hasStars: true },
 }
 const moodsOfTheDay = ['day', 'day', 'sunset', 'day', 'night']
 
@@ -100,7 +101,7 @@ function buildStars() {
   return new THREE.Points(shape, new THREE.PointsMaterial({ color: '#ffffff', size: STAR_FIELD.size, fog: false }))
 }
 
-function drawGlow() {
+export function drawGlow() {
   const canvas = document.createElement('canvas')
   canvas.width = GLOW_PIXELS
   canvas.height = GLOW_PIXELS
@@ -114,7 +115,7 @@ function drawGlow() {
   return new THREE.CanvasTexture(canvas)
 }
 
-function buildFireflies(stage) {
+export function buildFireflies(stage) {
   const fireflies = new THREE.Group()
   const light = new THREE.SpriteMaterial({
     map: drawGlow(),
@@ -143,19 +144,44 @@ function buildFireflies(stage) {
   return fireflies
 }
 
-export function paintSky(stage, { isIndoors = false, advancesTime = true } = {}) {
-  if (!isIndoors && advancesTime) outdoorVisits += 1
-  mood = isIndoors ? skyMoods.day : skyMoods[moodsOfTheDay[Math.max(outdoorVisits - 1, 0) % moodsOfTheDay.length]]
+export function paintSky(stage, { isIndoors = false, advancesTime = true, moodName = null } = {}) {
+  if (!isIndoors && advancesTime && !moodName) outdoorVisits += 1
+  const moodOfTheHour = moodsOfTheDay[Math.max(outdoorVisits - 1, 0) % moodsOfTheDay.length]
+  mood = skyMoods[moodName ?? (isIndoors ? 'day' : moodOfTheHour)]
   stage.scene.background = skyTextureOf(mood)
   stage.scene.fog = new THREE.Fog(mood.haze, HAZE.near, HAZE.far)
-  for (const [light, strength] of [
+  shineLights(stage, mood.light, mood.strength)
+  if (mood.hasStars && !moodName) stage.root.add(buildStars(), buildFireflies(stage))
+}
+
+function shineLights(stage, color, strength) {
+  for (const [light, fullStrength] of [
     [stage.lights.sky, SKY_LIGHT_STRENGTH],
     [stage.lights.sun, SUN_LIGHT_STRENGTH],
   ]) {
-    light.color.set(mood.light)
-    light.intensity = strength * mood.strength
+    light.color.set(color)
+    light.intensity = fullStrength * strength
   }
-  if (mood.hasStars) stage.root.add(buildStars(), buildFireflies(stage))
+}
+
+export async function fadeSky(stage, moodName, seconds) {
+  const from = mood
+  const to = skyMoods[moodName]
+  const mixed = (name, share) => `#${new THREE.Color(from[name]).lerp(new THREE.Color(to[name]), share).getHexString()}`
+  const sky = drawSkyTexture(from.top, from.horizon)
+  mood = to
+  stage.scene.background = sky
+  await stage.tween({
+    duration: seconds,
+    update: (share) => {
+      fillSky(sky.image, mixed('top', share), mixed('horizon', share))
+      sky.needsUpdate = true
+      stage.scene.fog?.color.set(mixed('haze', share))
+      shineLights(stage, mixed('light', share), THREE.MathUtils.lerp(from.strength, to.strength, share))
+    },
+  })
+  stage.scene.background = skyTextureOf(to)
+  sky.dispose()
 }
 
 export function isNightTime() {
@@ -603,13 +629,17 @@ function drawSkyTexture(topColor, horizonColor) {
   const canvas = document.createElement('canvas')
   canvas.width = 2
   canvas.height = 256
+  fillSky(canvas, topColor, horizonColor)
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  return texture
+}
+
+function fillSky(canvas, topColor, horizonColor) {
   const context = canvas.getContext('2d')
   const shade = context.createLinearGradient(0, 0, 0, canvas.height)
   shade.addColorStop(0, topColor)
   shade.addColorStop(1, horizonColor)
   context.fillStyle = shade
   context.fillRect(0, 0, canvas.width, canvas.height)
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.colorSpace = THREE.SRGBColorSpace
-  return texture
 }
